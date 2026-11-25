@@ -1,0 +1,23 @@
+# ===== 빌드 결과 =====
+target/
+out/
+
+# ===== IntelliJ =====
+.idea/
+*.iml
+
+# ===== OS =====
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ===== 로그 =====
+logs/
+*.log
+
+# ===== 비밀 정보 (저장소에 올리지 않음) =====
+# DB 접속 정보는 저장소 밖 파일로 관리하지만, 실수로 프로젝트 안에 만들었을 때를 대비
+*.local.properties
+taskhistory.properties
+# .http 파일의 비밀번호 등 개인 변수
+http-client.private.env.json
