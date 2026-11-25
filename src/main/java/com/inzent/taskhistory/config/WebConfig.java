@@ -9,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 @EnableWebMvc
-@ComponentScan(basePackages = "com.inzent.taskhistory.controller")
+@ComponentScan(basePackages = {"com.inzent.taskhistory.controller", "com.inzent.taskhistory.common"})
 public class WebConfig implements WebMvcConfigurer {
 
     @Override
