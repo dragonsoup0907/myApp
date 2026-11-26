@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -27,7 +28,7 @@ public class TaskService {
     private final TaskHistoryRepository taskHistoryRepository;
     private final MemberRepository memberRepository;
 
-    // 업무 등록: 작성자와 팀은 로그인한 사용자, 등록 기록을 같은 트랜잭션으로 남긴다
+    // 업무 등록: 
     @Transactional
     public Long create(Long memberId, TaskCreateRequest request) {
         // 마감일은 오늘 이후만 (오늘 포함)
@@ -35,32 +36,39 @@ public class TaskService {
             throw new BusinessException(ErrorCode.INVALID_DUE_DATE);
         }
         Member writer = findMember(memberId);
-
+        
+        // 업무 등록
         Task task = taskRepository.save(new Task(writer, request.title(), request.content(),
                 request.importance(), request.dueDate()));
+        
+        // 이력 등록
         taskHistoryRepository.save(TaskHistory.created(task, writer));
         return task.getId();
     }
 
-    // 업무 상세: 같은 팀만, 관리자는 전체
+    // 업무 상세
     @Transactional(readOnly = true)
     public TaskDetailResponse getDetail(Long taskId, Member loginMember) {
         Task task = findTask(taskId);
+        // 같은 팀인지, 관리자인지 확인
         if (!loginMember.isAdmin() && task.getTeam() != loginMember.getTeam()) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         return toDetail(task);
     }
 
-    // 업무 수정: 작성자와 관리자만, 바뀐 항목마다 히스토리
+    // 업무 수정
     @Transactional
     public TaskDetailResponse update(Long taskId, Member loginMember, TaskUpdateRequest request) {
         Task task = findTask(taskId);
+
+        // 작성자인지, 관리자인지 확인
         if (!loginMember.isAdmin() && !task.getWriter().getId().equals(loginMember.getId())) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         Member actor = findMember(loginMember.getId());
 
+        // 바뀐 항목마다 history update
         List<FieldChange> changes = task.update(request.title(), request.content(), request.importance(),
                 request.dueDate(), request.progress(), request.status(), request.reason());
         for (FieldChange change : changes) {
@@ -70,37 +78,53 @@ public class TaskService {
         return toDetail(task);
     }
 
-    // 업무 삭제: 소프트 삭제 + 삭제 기록을 같은 트랜잭션으로
+    // 업무 삭제 (소프트 삭제)
     @Transactional
     public void delete(Long taskId, Member loginMember) {
         Task task = findTask(taskId);
         boolean isWriter = task.getWriter().getId().equals(loginMember.getId());
+        
+        // 관리자인지, 작성자인지 확인
         if (!loginMember.isAdmin() && !isWriter) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
+        
+        // 업무 삭제
         task.delete(loginMember.isAdmin(), LocalDateTime.now());
+
+        // 히스토리 삭제 처리
         taskHistoryRepository.save(TaskHistory.deleted(task, findMember(loginMember.getId())));
     }
 
-    // 삭제된 업무는 없는 것과 같다 (404)
+    // 업무 상세 조회
     private Task findTask(Long taskId) {
-        return taskRepository.findWithWriterById(taskId)
-                .filter(task -> !task.isDeleted())
-                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+        Task task = taskRepository.findWithWriterById(taskId).orElse(null);
+        
+        // 없음 또는 삭제 처리 된 경우
+        if (task == null || task.isDeleted()) {
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
+        }
+        
+        return task;
     }
 
-    // 히스토리 조회 쿼리가 실행되기 전에 변경 내용이 DB에 반영되어 수정일·새 히스토리가 함께 나온다
+    // 업무의 히스토리 조회
     private TaskDetailResponse toDetail(Task task) {
         List<TaskHistory> histories = taskHistoryRepository.findVisibleByTaskId(task.getId());
         return TaskDetailResponse.of(task, histories, LocalDate.now());
     }
-
+    
+    // 회원 조회
     private Member findMember(Long memberId) {
-        return memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        Member member = memberRepository.findById(memberId).orElse(null);
+        // 없는 회원인 경우
+        if (member == null) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+        return member;
     }
 
-    // 업무 목록: 회원은 같은 팀만, 관리자는 전체
+    // 업무 목록
     @Transactional(readOnly = true)
     public PageResponse<TaskListResponse> list(Member loginMember, TaskSearchCondition condition, Pageable pageable) {
         Team team = loginMember.isAdmin() ? null : loginMember.getTeam();
@@ -116,11 +140,16 @@ public class TaskService {
                 title = keyword;
             }
         }
-
+        
+        // 검색 후 페이지네이션
         Page<Task> tasks = taskRepository.search(team, condition.status(), condition.importance(),
                 title, writerName, pageable);
 
         LocalDate today = LocalDate.now();
-        return PageResponse.of(tasks.map(task -> TaskListResponse.from(task, today)));
+        List<TaskListResponse> content = new ArrayList<>();
+        for (Task task : tasks.getContent()) {
+            content.add(TaskListResponse.from(task, today));
+        }
+        return PageResponse.of(content, tasks);
     }
 }

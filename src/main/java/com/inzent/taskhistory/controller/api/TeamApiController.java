@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -16,6 +16,10 @@ public class TeamApiController {
     // 팀 목록 조회 (비회원)
     @GetMapping
     public List<TeamResponse> list() {
-        return Arrays.stream(Team.values()).map(TeamResponse::from).toList();
+        List<TeamResponse> teams = new ArrayList<>();
+        for (Team team : Team.values()) {
+            teams.add(TeamResponse.from(team));
+        }
+        return teams;
     }
 }

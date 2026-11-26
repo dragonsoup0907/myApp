@@ -21,25 +21,34 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
 
     // 로그인
-    // 실패해도 실패 횟수와 잠금 시각은 저장해야 하므로 BusinessException은 롤백하지 않는다
+    // 로그인 실패해도 실패 횟수와 잠금 시각은 저장해야 하므로 BusinessException은 롤백하지 않는다
     @Transactional(noRollbackFor = BusinessException.class)
     public LoginResponse login(LoginRequest request) {
-        // 사원번호가 없어도 비밀번호가 틀린 것과 같은 401 (계정 존재 여부 노출 방지)
-        Member member = memberRepository.findByEmployeeNo(request.employeeNo())
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CREDENTIALS));
-
+        // 사원번호로 회원 찾기
+        Member member = memberRepository.findByEmployeeNo(request.employeeNo()).orElse(null);
+        
+        // 없는 경우 
+        if (member == null) {
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+        }
+        
+        // 잠금 기간 지났으면 잠금 해제
         LocalDateTime now = LocalDateTime.now();
         member.releaseExpiredLock(now);
+        
+        // 계정 잠긴 경우
         if (member.isLocked(now)) {
             throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
         }
-
+        
+        // 비밀번호 틀린 경우
         if (!passwordEncoder.matches(request.password(), member.getPassword())) {
-            member.loginFailed(now);
+            member.loginFailed(now); // 실패+1
             // 이번 실패로 5회가 되면 바로 잠금 안내
             throw new BusinessException(member.isLocked(now) ? ErrorCode.ACCOUNT_LOCKED : ErrorCode.INVALID_CREDENTIALS);
         }
-
+        
+        // 실패 기록 지우기
         member.clearLoginFailure();
         return LoginResponse.from(member);
     }

@@ -5,6 +5,7 @@ import com.inzent.taskhistory.domain.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 public record TaskDetailResponse(
@@ -29,11 +30,16 @@ public record TaskDetailResponse(
     }
 
     public static TaskDetailResponse of(Task task, List<TaskHistory> histories, LocalDate today) {
+        List<History> historyList = new ArrayList<>();
+        for (TaskHistory history : histories) {
+            historyList.add(History.from(history));
+        }
+
         return new TaskDetailResponse(
                 task.getId(), task.getTitle(), task.getContent(),
                 new Writer(task.getWriter().getId(), task.getWriter().getName()),
                 task.getProgress(), task.getStatus(), task.getImportance(), task.getDueDate(), task.dDay(today),
                 task.getUpdatedAt(),
-                histories.stream().map(History::from).toList());
+                historyList);
     }
 }
