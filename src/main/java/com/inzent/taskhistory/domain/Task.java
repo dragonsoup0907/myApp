@@ -86,6 +86,14 @@ public class Task {
         return deletedAt != null;
     }
 
+    // 삭제(숨김): 작성자는 대기중일 때만, 관리자는 언제든
+    public void delete(boolean byAdmin, LocalDateTime now) {
+        if (!byAdmin && status != TaskStatus.WAITING) {
+            throw new BusinessException(ErrorCode.TASK_NOT_DELETABLE);
+        }
+        this.deletedAt = now;
+    }
+
     /**
      * 업무 수정. null인 항목은 보내지 않은 것으로 보고 그대로 둔다
      * 값이 실제로 바뀐 항목만, 자동으로 바뀐 진행도·상태까지 포함해 돌려준다

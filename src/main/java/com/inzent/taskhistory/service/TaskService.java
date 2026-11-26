@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -68,6 +69,18 @@ public class TaskService {
                     change.beforeValue(), change.afterValue(), request.reason()));
         }
         return toDetail(task);
+    }
+
+    // 업무 삭제: 소프트 삭제 + 삭제 기록을 같은 트랜잭션으로
+    @Transactional
+    public void delete(Long taskId, Member loginMember) {
+        Task task = findTask(taskId);
+        boolean isWriter = task.getWriter().getId().equals(loginMember.getId());
+        if (!loginMember.isAdmin() && !isWriter) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        task.delete(loginMember.isAdmin(), LocalDateTime.now());
+        taskHistoryRepository.save(TaskHistory.deleted(task, findMember(loginMember.getId())));
     }
 
     // 삭제된 업무는 없는 것과 같다 (404)

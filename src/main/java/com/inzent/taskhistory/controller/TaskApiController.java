@@ -41,4 +41,12 @@ public class TaskApiController {
                                      @Valid @RequestBody TaskUpdateRequest request) {
         return taskService.update(taskId, loginMember, request);
     }
+
+    // 업무 삭제 (작성자, 관리자)
+    @DeleteMapping("/{taskId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
+                       @PathVariable Long taskId) {
+        taskService.delete(taskId, loginMember);
+    }
 }
