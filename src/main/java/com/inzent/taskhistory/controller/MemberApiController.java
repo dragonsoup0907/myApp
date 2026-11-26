@@ -8,6 +8,7 @@ import com.inzent.taskhistory.dto.*;
 import com.inzent.taskhistory.service.MemberService;
 import com.inzent.taskhistory.service.RequestService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -68,7 +69,7 @@ public class MemberApiController {
     // 내 요청 내역 (회원)
     @GetMapping("/me/requests")
     public PageResponse<MyRequestResponse> myRequests(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
-                                                      @RequestParam(defaultValue = "1") int page) {
+                                                      @RequestParam(defaultValue = "1") @Min(1) int page) {
         return requestService.myRequests(loginMember.getId(), PageRequest.of(page - 1, 10));
     }
 

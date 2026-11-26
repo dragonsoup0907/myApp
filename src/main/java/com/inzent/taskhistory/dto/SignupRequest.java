@@ -10,9 +10,12 @@ public record SignupRequest(
         @NotBlank @Size(max = 20)
         String employeeNo,
 
-        // 8자 이상, 영문·숫자·특수문자 포함. 72자 제한은 bcrypt의 입력 한도
+        // 8~72자, 영문·숫자·특수문자 각각 하나 이상. 72자 제한은 bcrypt의 입력 한도
         @NotBlank
-        @Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
+        @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_LENGTH, message = PasswordPolicy.LENGTH_MESSAGE)
+        @Pattern(regexp = PasswordPolicy.LETTER_REGEX, message = PasswordPolicy.LETTER_MESSAGE)
+        @Pattern(regexp = PasswordPolicy.DIGIT_REGEX, message = PasswordPolicy.DIGIT_MESSAGE)
+        @Pattern(regexp = PasswordPolicy.SPECIAL_REGEX, message = PasswordPolicy.SPECIAL_MESSAGE)
         String password,
 
         @NotBlank @Size(max = 50)

@@ -60,6 +60,12 @@ function fmt(dateTime) {
 
 // 페이지 번호 버튼
 function renderPaging(element, pageData, onClick) {
+    // 요청한 페이지가 마지막 페이지를 넘으면(그 사이 데이터가 줄어든 경우 등) 마지막 페이지를 다시 불러온다
+    if (pageData.totalPages > 0 && pageData.page > pageData.totalPages) {
+        onClick(pageData.totalPages);
+        return;
+    }
+
     element.innerHTML = '';
     for (let p = 1; p <= pageData.totalPages; p++) {
         const button = document.createElement('button');

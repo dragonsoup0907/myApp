@@ -5,8 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
 @Getter
-@RequiredArgsConstructor
-public enum ErrorCode {
+@RequiredArgsConstructor // final 필드 생성자
+public enum ErrorCode { // 에러 목록
 
     // 공통
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),

@@ -7,6 +7,7 @@ import com.inzent.taskhistory.dto.*;
 import com.inzent.taskhistory.service.RequestService;
 import com.inzent.taskhistory.service.TaskService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -24,7 +25,7 @@ public class TaskApiController {
     // 업무 목록 조회 (회원)
     @GetMapping
     public PageResponse<TaskListResponse> list(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
-                                               @RequestParam(defaultValue = "1") int page,
+                                               @RequestParam(defaultValue = "1") @Min(1) int page,
                                                TaskSearchCondition condition) {
         // 화면의 page는 1부터, Spring Data는 0부터라 1을 뺀다. 한 페이지 10개
         Pageable pageable = PageRequest.of(page - 1, 10);

@@ -7,6 +7,7 @@ import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.*;
 import com.inzent.taskhistory.service.RequestService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +23,7 @@ public class RequestApiController {
 
     // 요청 목록 조회
     @GetMapping
-    public PageResponse<RequestListResponse> list(@RequestParam(defaultValue = "1") int page,
+    public PageResponse<RequestListResponse> list(@RequestParam(defaultValue = "1") @Min(1) int page,
                                                   RequestSearchCondition condition) {
         return requestService.list(condition, PageRequest.of(page - 1, 10));
     }
