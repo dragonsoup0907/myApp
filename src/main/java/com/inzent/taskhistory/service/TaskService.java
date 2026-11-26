@@ -2,10 +2,13 @@ package com.inzent.taskhistory.service;
 
 import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.ErrorCode;
+import com.inzent.taskhistory.domain.FieldChange;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.domain.Task;
 import com.inzent.taskhistory.domain.TaskHistory;
 import com.inzent.taskhistory.dto.TaskCreateRequest;
+import com.inzent.taskhistory.dto.TaskDetailResponse;
+import com.inzent.taskhistory.dto.TaskUpdateRequest;
 import com.inzent.taskhistory.repository.MemberRepository;
 import com.inzent.taskhistory.repository.TaskHistoryRepository;
 import com.inzent.taskhistory.repository.TaskRepository;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +40,47 @@ public class TaskService {
                 request.importance(), request.dueDate()));
         taskHistoryRepository.save(TaskHistory.created(task, writer));
         return task.getId();
+    }
+
+    // API-12 업무 상세: 같은 팀만, 관리자는 전체 (TSK-03, COM-03)
+    @Transactional(readOnly = true)
+    public TaskDetailResponse getDetail(Long taskId, Member loginMember) {
+        Task task = findTask(taskId);
+        if (!loginMember.isAdmin() && task.getTeam() != loginMember.getTeam()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return toDetail(task);
+    }
+
+    // 업무 수정: 작성자와 관리자만, 바뀐 항목마다 히스토리
+    @Transactional
+    public TaskDetailResponse update(Long taskId, Member loginMember, TaskUpdateRequest request) {
+        Task task = findTask(taskId);
+        if (!loginMember.isAdmin() && !task.getWriter().getId().equals(loginMember.getId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        Member actor = findMember(loginMember.getId());
+
+        List<FieldChange> changes = task.update(request.title(), request.content(), request.importance(),
+                request.dueDate(), request.progress(), request.status(), request.reason());
+        for (FieldChange change : changes) {
+            taskHistoryRepository.save(TaskHistory.updated(task, actor, change.field(),
+                    change.beforeValue(), change.afterValue(), request.reason()));
+        }
+        return toDetail(task);
+    }
+
+    // 삭제된 업무는 없는 것과 같다 (404)
+    private Task findTask(Long taskId) {
+        return taskRepository.findWithWriterById(taskId)
+                .filter(task -> !task.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+    }
+
+    // 히스토리 조회 쿼리가 실행되기 전에 변경 내용이 DB에 반영되어 수정일·새 히스토리가 함께 나온다
+    private TaskDetailResponse toDetail(Task task) {
+        List<TaskHistory> histories = taskHistoryRepository.findVisibleByTaskId(task.getId());
+        return TaskDetailResponse.of(task, histories, LocalDate.now());
     }
 
     private Member findMember(Long memberId) {

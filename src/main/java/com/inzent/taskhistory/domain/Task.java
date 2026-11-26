@@ -13,6 +13,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -142,5 +143,17 @@ public class Task {
             this.status = newStatus;
         }
         return changes;
+    }
+
+    // D-day: 완료·취소는 표시 안 함, 남은 날 D-n, 당일 D-Day, 지났으면 delay (TSK-02, D-13)
+    public String dDay(LocalDate today) {
+        if (status == TaskStatus.DONE || status == TaskStatus.CANCELED) {
+            return null;
+        }
+        long days = ChronoUnit.DAYS.between(today, dueDate);
+        if (days > 0) {
+            return "D-" + days;
+        }
+        return days == 0 ? "D-Day" : "delay";
     }
 }
