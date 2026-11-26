@@ -37,7 +37,7 @@ public class MemberService {
         return memberRepository.save(member).getId();
     }
 
-    // API-06 개인정보 수정
+    // 개인정보 수정
     @Transactional
     public MemberResponse updateProfile(Long memberId, UpdateProfileRequest request) {
         Member member = findMember(memberId);
