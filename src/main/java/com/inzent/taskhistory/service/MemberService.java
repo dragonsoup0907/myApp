@@ -60,6 +60,14 @@ public class MemberService {
         member.changePassword(passwordEncoder.encode(request.newPassword()));
     }
 
+    // 계정 잠금 해제 (관리자). 잠기지 않은 계정도 같은
+    @Transactional
+    public void unlock(String employeeNo) {
+        Member member = memberRepository.findByEmployeeNo(employeeNo)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        member.clearLoginFailure();
+    }
+
     private Member findMember(Long memberId) {
         return memberRepository.findById(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));

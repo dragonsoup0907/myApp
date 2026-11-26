@@ -1,5 +1,6 @@
 package com.inzent.taskhistory.controller;
 
+import com.inzent.taskhistory.common.AdminOnly;
 import com.inzent.taskhistory.common.LoginCheckInterceptor;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.*;
@@ -42,5 +43,13 @@ public class MemberApiController {
     public void changePassword(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                @Valid @RequestBody ChangePasswordRequest request) {
         memberService.changePassword(loginMember.getId(), request);
+    }
+
+    // 계정 잠금 해제 (관리자)
+    @AdminOnly
+    @PostMapping("/{employeeNo}/unlock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlock(@PathVariable String employeeNo) {
+        memberService.unlock(employeeNo);
     }
 }
