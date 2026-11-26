@@ -9,7 +9,7 @@ import org.hibernate.type.YesNoConverter;
 
 import java.time.LocalDateTime;
 
-// 히스토리는 수정하지 않는다. 숨김 처리만 가능 (D-09)
+// 히스토리는 수정하지 않는다. 숨김 처리만 가능
 @Entity
 @Table(name = "task_histories")
 @Getter
@@ -75,5 +75,10 @@ public class TaskHistory {
 
     public static TaskHistory deleted(Task task, Member actor) {
         return new TaskHistory(task, actor, HistoryAction.DELETE, null, null, null, null);
+    }
+
+    // 히스토리 삭제 요청 승인에서 호출. 업무 값은 바꾸지 않는다
+    public void hide() {
+        this.hidden = true;
     }
 }

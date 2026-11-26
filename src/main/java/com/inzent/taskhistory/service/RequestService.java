@@ -2,6 +2,7 @@ package com.inzent.taskhistory.service;
 
 import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.ErrorCode;
+import com.inzent.taskhistory.common.PageResponse;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.domain.Request;
 import com.inzent.taskhistory.domain.RequestStatus;
@@ -9,18 +10,16 @@ import com.inzent.taskhistory.domain.RequestType;
 import com.inzent.taskhistory.domain.Task;
 import com.inzent.taskhistory.domain.TaskHistory;
 import com.inzent.taskhistory.domain.Team;
-import com.inzent.taskhistory.dto.HistoryDeleteRequestCreateRequest;
-import com.inzent.taskhistory.dto.RequestIdResponse;
-import com.inzent.taskhistory.dto.RoleRequestCreateRequest;
-import com.inzent.taskhistory.dto.RoleRequestResponse;
-import com.inzent.taskhistory.dto.TeamRequestCreateRequest;
+import com.inzent.taskhistory.dto.*;
 import com.inzent.taskhistory.repository.MemberRepository;
 import com.inzent.taskhistory.repository.RequestRepository;
 import com.inzent.taskhistory.repository.TaskHistoryRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -84,6 +83,71 @@ public class RequestService {
 
         Request saved = requestRepository.save(Request.historyDelete(findMember(memberId), history, request.reason()));
         return new RequestIdResponse(saved.getId());
+    }
+
+    // 내 요청 내역
+    @Transactional(readOnly = true)
+    public PageResponse<MyRequestResponse> myRequests(Long memberId, Pageable pageable) {
+        return PageResponse.of(requestRepository.findMyRequests(memberId, pageable).map(MyRequestResponse::from));
+    }
+
+    // 요청 목록 (관리자)
+    @Transactional(readOnly = true)
+    public PageResponse<RequestListResponse> list(RequestSearchCondition condition, Pageable pageable) {
+        return PageResponse.of(requestRepository.search(condition, pageable).map(RequestListResponse::from));
+    }
+
+    // 요청 상세 (관리자, REQ-03)
+    @Transactional(readOnly = true)
+    public RequestDetailResponse getDetail(Long requestId) {
+        return RequestDetailResponse.from(findRequest(requestId));
+    }
+
+    // 요청 승인: 상태 변경과 종류별 처리를 같은 트랜잭션으로 (REQ-04, COM-09)
+    @Transactional
+    public RequestDecisionResponse approve(Long requestId, Long adminId) {
+        decide(requestId, RequestStatus.APPROVED, adminId, null);
+
+        Request request = findRequest(requestId);
+        Member requester = request.getRequester();
+        switch (request.getType()) {
+            case ROLE_GRANT -> requester.grantAdmin();
+            case ROLE_REVOKE -> {
+                // 마지막 남은 관리자는 해제할 수 없다. 예외가 나면 위의 승인도 함께 롤백된다
+                if (requester.isAdmin() && memberRepository.countByAdmin(true) <= 1) {
+                    throw new BusinessException(ErrorCode.LAST_ADMIN);
+                }
+                requester.revokeAdmin();
+            }
+            case TEAM_CHANGE -> requester.changeTeam(request.getRequestedTeam());
+            case HISTORY_DELETE -> request.getHistory().hide();
+        }
+        return RequestDecisionResponse.from(request);
+    }
+
+    // API-21 요청 거절 (REQ-04)
+    @Transactional
+    public RequestDecisionResponse reject(Long requestId, Long adminId, RejectRequest rejectRequest) {
+        decide(requestId, RequestStatus.REJECTED, adminId, rejectRequest.rejectReason());
+        return RequestDecisionResponse.from(findRequest(requestId));
+    }
+
+    // PENDING일 때만 상태를 바꾼다. 바뀐 행이 없으면 없는 요청(404)인지 이미 처리된 요청(409)인지 구분한다
+    private void decide(Long requestId, RequestStatus status, Long adminId, String rejectReason) {
+        Member admin = findMember(adminId);
+        int updated = requestRepository.decide(requestId, status, admin, LocalDateTime.now(),
+                rejectReason, RequestStatus.PENDING);
+        if (updated == 0) {
+            if (!requestRepository.existsById(requestId)) {
+                throw new BusinessException(ErrorCode.REQUEST_NOT_FOUND);
+            }
+            throw new BusinessException(ErrorCode.REQUEST_ALREADY_DECIDED);
+        }
+    }
+
+    private Request findRequest(Long requestId) {
+        return requestRepository.findDetailById(requestId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REQUEST_NOT_FOUND));
     }
 
     private Member findMember(Long memberId) {

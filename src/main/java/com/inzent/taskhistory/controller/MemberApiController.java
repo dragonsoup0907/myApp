@@ -2,12 +2,14 @@ package com.inzent.taskhistory.controller;
 
 import com.inzent.taskhistory.common.AdminOnly;
 import com.inzent.taskhistory.common.LoginCheckInterceptor;
+import com.inzent.taskhistory.common.PageResponse;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.*;
 import com.inzent.taskhistory.service.MemberService;
 import com.inzent.taskhistory.service.RequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -61,6 +63,13 @@ public class MemberApiController {
     public RequestIdResponse requestTeamChange(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                                @Valid @RequestBody TeamRequestCreateRequest request) {
         return requestService.requestTeamChange(loginMember.getId(), request);
+    }
+
+    // 내 요청 내역 (회원)
+    @GetMapping("/me/requests")
+    public PageResponse<MyRequestResponse> myRequests(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
+                                                      @RequestParam(defaultValue = "1") int page) {
+        return requestService.myRequests(loginMember.getId(), PageRequest.of(page - 1, 10));
     }
 
     // 계정 잠금 해제 (관리자)

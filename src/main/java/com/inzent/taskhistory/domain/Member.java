@@ -16,6 +16,10 @@ import java.time.LocalDateTime;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Member {
+
+    private static final int MAX_LOGIN_FAIL = 5;
+    private static final long LOCK_MINUTES = 15;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -38,7 +42,7 @@ public class Member {
     @Column(nullable = false, length = 50)
     private Team team;
 
-    // DB의 'Y'/'N'을 boolean으로 바꾼다 (I-08)
+    // DB의 'Y'/'N'을 boolean으로 바꾼다
     @Convert(converter = YesNoConverter.class)
     @Column(name = "is_admin", nullable = false, columnDefinition = "ENUM('Y','N')")
     private boolean admin;
@@ -52,9 +56,6 @@ public class Member {
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
-
-    private static final int MAX_LOGIN_FAIL = 5;
-    private static final long LOCK_MINUTES = 15;
 
     public Member(String employeeNo, String password, String name, String email, Team team) {
         this.employeeNo = employeeNo;
@@ -84,7 +85,7 @@ public class Member {
         }
     }
 
-    // 로그인 성공, 관리자 잠금 해제(API-10)에서 호출
+    // 로그인 성공, 관리자 잠금 해제에서 호출
     public void clearLoginFailure() {
         loginFailCount = 0;
         lockedAt = null;
@@ -102,5 +103,19 @@ public class Member {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+    }
+
+    // 요청 승인에서 호출
+    public void grantAdmin() {
+        this.admin = true;
+    }
+
+    public void revokeAdmin() {
+        this.admin = false;
+    }
+
+    // 기존 업무의 팀은 바뀌지 않는다
+    public void changeTeam(Team team) {
+        this.team = team;
     }
 }
