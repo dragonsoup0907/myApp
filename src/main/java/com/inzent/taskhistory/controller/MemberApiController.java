@@ -5,6 +5,7 @@ import com.inzent.taskhistory.common.LoginCheckInterceptor;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.*;
 import com.inzent.taskhistory.service.MemberService;
+import com.inzent.taskhistory.service.RequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,8 +17,9 @@ import org.springframework.web.bind.annotation.*;
 public class MemberApiController {
 
     private final MemberService memberService;
+    private final RequestService requestService;
 
-    // 회원가입
+    // 회원가입 (비회원)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public IdResponse signup(@Valid @RequestBody SignupRequest request) {
@@ -43,6 +45,22 @@ public class MemberApiController {
     public void changePassword(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                @Valid @RequestBody ChangePasswordRequest request) {
         memberService.changePassword(loginMember.getId(), request);
+    }
+
+    // 관리자 권한 요청 (회원)
+    @PostMapping("/me/role-requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RoleRequestResponse requestRole(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
+                                           @Valid @RequestBody RoleRequestCreateRequest request) {
+        return requestService.requestRole(loginMember.getId(), request);
+    }
+
+    // 팀 변경 요청 (회원)
+    @PostMapping("/me/team-requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RequestIdResponse requestTeamChange(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
+                                               @Valid @RequestBody TeamRequestCreateRequest request) {
+        return requestService.requestTeamChange(loginMember.getId(), request);
     }
 
     // 계정 잠금 해제 (관리자)
