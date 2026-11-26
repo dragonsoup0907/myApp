@@ -15,7 +15,26 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Optional;
 
-public interface RequestRepository extends JpaRepository<Request, Long>, RequestRepositoryCustom {
+public interface RequestRepository extends JpaRepository<Request, Long> {
+
+    // 요청 목록 (관리자): 요청 상태·종류 필터, 최신순. 요청자와 처리자를 함께 가져온다
+    // 값이 null인 조건은 "(:값 is null or ...)"가 참이 되어 건너뛴다
+    @Query(value = """
+            select r from Request r
+            join fetch r.requester
+            left join fetch r.decidedBy
+            where (:status is null or r.status = :status)
+              and (:type is null or r.type = :type)
+            order by r.id desc
+            """,
+            countQuery = """
+            select count(r) from Request r
+            where (:status is null or r.status = :status)
+              and (:type is null or r.type = :type)
+            """)
+    Page<Request> search(@Param("status") RequestStatus status,
+                         @Param("type") RequestType type,
+                         Pageable pageable);
 
     // 이 회원에게 해당 종류의 처리 대기(PENDING) 요청이 있는지
     boolean existsByRequesterIdAndTypeInAndStatus(Long requesterId, Collection<RequestType> types, RequestStatus status);

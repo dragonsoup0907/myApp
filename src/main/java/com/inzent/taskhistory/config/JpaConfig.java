@@ -18,11 +18,12 @@ import javax.sql.DataSource;
 import java.util.Properties;
 
 @Configuration
-@EnableTransactionManagement
-@EnableJpaRepositories(basePackages = "com.inzent.taskhistory.repository")
-@PropertySource("classpath:jdbc-${spring.profiles.active}.properties")
+@EnableTransactionManagement // @Transactional 동작 
+@EnableJpaRepositories(basePackages = "com.inzent.taskhistory.repository") // 적용 대상
+@PropertySource("classpath:jdbc-${spring.profiles.active}.properties") // jdbc.properties 로드
 public class JpaConfig {
-
+    
+    // DB 연결
     @Bean
     public DataSource dataSource(Environment env) {
         HikariConfig config = new HikariConfig();
@@ -32,7 +33,8 @@ public class JpaConfig {
         config.setPassword(env.getRequiredProperty("db.password"));
         return new HikariDataSource(config);
     }
-
+    
+    // 엔티티와 테이블 연결
     @Bean
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource) {
         LocalContainerEntityManagerFactoryBean emf = new LocalContainerEntityManagerFactoryBean();
@@ -48,7 +50,8 @@ public class JpaConfig {
         emf.setJpaProperties(props);
         return emf;
     }
-
+    
+    // 트랜잭션 처리 관리자
     @Bean
     public PlatformTransactionManager transactionManager(EntityManagerFactory emf) {
         return new JpaTransactionManager(emf);

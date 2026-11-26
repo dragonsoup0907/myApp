@@ -4,7 +4,8 @@ import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.common.PageResponse;
 import com.inzent.taskhistory.domain.*;
-import com.inzent.taskhistory.dto.*;
+import com.inzent.taskhistory.dto.request.*;
+import com.inzent.taskhistory.dto.response.*;
 import com.inzent.taskhistory.repository.MemberRepository;
 import com.inzent.taskhistory.repository.TaskHistoryRepository;
 import com.inzent.taskhistory.repository.TaskRepository;
@@ -103,7 +104,21 @@ public class TaskService {
     @Transactional(readOnly = true)
     public PageResponse<TaskListResponse> list(Member loginMember, TaskSearchCondition condition, Pageable pageable) {
         Team team = loginMember.isAdmin() ? null : loginMember.getTeam();
-        Page<Task> tasks = taskRepository.search(condition, team, pageable);
+
+        // 검색어는 검색 종류에 따라 제목 또는 작성자 이름 중 한 곳에만 넣는다. 검색어가 없으면 둘 다 null
+        String title = null;
+        String writerName = null;
+        String keyword = condition.keyword();
+        if (keyword != null && !keyword.isBlank()) {
+            if ("WRITER".equals(condition.searchType())) {
+                writerName = keyword;
+            } else {
+                title = keyword;
+            }
+        }
+
+        Page<Task> tasks = taskRepository.search(team, condition.status(), condition.importance(),
+                title, writerName, pageable);
 
         LocalDate today = LocalDate.now();
         return PageResponse.of(tasks.map(task -> TaskListResponse.from(task, today)));

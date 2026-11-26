@@ -7,22 +7,26 @@
     <groupId>com.inzent</groupId>
     <artifactId>taskhistory</artifactId>
     <version>1.0-SNAPSHOT</version>
+    <!-- WAR (외부 Tomcat 배포) -->
     <packaging>war</packaging>
 
     <properties>
+        <!-- Java 25 -->
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
+        <!-- UTF-8 -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <querydsl.version>7.7</querydsl.version>
-        <!-- spring 6 @RequestParam, @PathVariable -->
+        <!-- @RequestParam, @PathVariable -->
         <maven.compiler.parameters>true</maven.compiler.parameters>
+        <!-- Logback 버전 -->
         <logback.version>1.6.8</logback.version>
+        <!-- Lombok 버전 -->
         <lombok.version>1.18.48</lombok.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <!-- Spring Boot는 쓰지 않고, Boot가 검증한 라이브러리 버전 조합만 가져온다 -->
+            <!-- Spring Boot BOM (버전 관리만) -->
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
@@ -34,16 +38,18 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- 웹 -->
+        <!-- Spring MVC -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>
         </dependency>
+        <!-- Servlet -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- JSTL -->
         <dependency>
             <groupId>jakarta.servlet.jsp.jstl</groupId>
             <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
@@ -52,46 +58,49 @@
             <groupId>org.glassfish.web</groupId>
             <artifactId>jakarta.servlet.jsp.jstl</artifactId>
         </dependency>
+        <!-- 객체 - JSON 변환 -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
         <!-- DB -->
+        <!-- Spring Data JPA -->
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-jpa</artifactId>
         </dependency>
+        <!-- Hibernate -->
         <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
         </dependency>
+        <!-- HikariCP (커넥션 풀) -->
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
         </dependency>
+        <!-- MySQL 드라이버 -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
-        <dependency>
-            <groupId>io.github.openfeign.querydsl</groupId>
-            <artifactId>querydsl-jpa</artifactId>
-            <version>${querydsl.version}</version>
-        </dependency>
 
-        <!-- 검증, 암호화, 로그 -->
+        <!-- 검증, 암호화-->
+        <!-- Hibernate Validator -->
         <dependency>
             <groupId>org.hibernate.validator</groupId>
             <artifactId>hibernate-validator</artifactId>
         </dependency>
+        <!-- Spring Security Crypto (BCrypt) -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
-        <!-- 취약점(CVE-2026-19880, CVE-2026-104721) 수정 버전으로 올린다. classic과 core를 같은 버전으로 맞춘다 -->
+        <!-- 로그-->
+        <!-- Logback (CVE-2026-19880, CVE-2026-104721 수정 버전. classic과 core 버전을 맞춘다) -->
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
@@ -103,6 +112,7 @@
             <version>${logback.version}</version>
         </dependency>
 
+        <!-- 편의 -->
         <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -112,6 +122,7 @@
     </dependencies>
 
     <build>
+        <!-- ROOT.war (/ 경로로 배포) -->
         <finalName>ROOT</finalName>
         <plugins>
             <plugin>
@@ -119,26 +130,11 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <annotationProcessorPaths>
-                        <!-- Lombok: getter, 생성자 생성 -->
+                        <!-- Lombok -->
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
                             <version>${lombok.version}</version>
-                        </path>
-
-                        <!-- QueryDSL: 엔티티로 Q클래스 생성 -->
-                        <path>
-                            <groupId>io.github.openfeign.querydsl</groupId>
-                            <artifactId>querydsl-apt</artifactId>
-                            <version>${querydsl.version}</version>
-                            <classifier>jpa</classifier>
-                        </path>
-
-                        <!-- QueryDSL이 @Entity를 읽는 데 필요 -->
-                        <path>
-                            <groupId>jakarta.persistence</groupId>
-                            <artifactId>jakarta.persistence-api</artifactId>
-                            <version>3.2.0</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

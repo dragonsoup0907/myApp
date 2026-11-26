@@ -6,11 +6,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-// 서비스와 공통 빈. 트랜잭션 설정(JpaConfig)과 같은 루트 컨텍스트에 둔다
+// 웹과 상관없는 공통 설정
 @Configuration
-@ComponentScan(basePackages = "com.inzent.taskhistory.service")
+@ComponentScan(basePackages = "com.inzent.taskhistory.service") // 적용 대상
 public class RootConfig {
-
+    // 비밀번호 BCrypt 단방향 해시 암호화기 등록
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

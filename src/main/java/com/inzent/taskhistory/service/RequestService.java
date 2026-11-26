@@ -10,7 +10,8 @@ import com.inzent.taskhistory.domain.RequestType;
 import com.inzent.taskhistory.domain.Task;
 import com.inzent.taskhistory.domain.TaskHistory;
 import com.inzent.taskhistory.domain.Team;
-import com.inzent.taskhistory.dto.*;
+import com.inzent.taskhistory.dto.request.*;
+import com.inzent.taskhistory.dto.response.*;
 import com.inzent.taskhistory.repository.MemberRepository;
 import com.inzent.taskhistory.repository.RequestRepository;
 import com.inzent.taskhistory.repository.TaskHistoryRepository;
@@ -94,7 +95,8 @@ public class RequestService {
     // 요청 목록 (관리자)
     @Transactional(readOnly = true)
     public PageResponse<RequestListResponse> list(RequestSearchCondition condition, Pageable pageable) {
-        return PageResponse.of(requestRepository.search(condition, pageable).map(RequestListResponse::from));
+        return PageResponse.of(requestRepository.search(condition.status(), condition.type(), pageable)
+                .map(RequestListResponse::from));
     }
 
     // 요청 상세 (관리자)
