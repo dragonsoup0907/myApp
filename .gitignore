@@ -40,3 +40,6 @@ build/
 
 ### 환경변수 ###
 jdbc-*.properties
+
+### .smarttomcat ###
+.smarttomcat/
