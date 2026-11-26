@@ -18,7 +18,7 @@ public class AuthApiController {
 
     private final AuthService authService;
 
-    // API-03 로그인 (비회원)
+    // 로그인 (비회원)
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         LoginResponse response = authService.login(request);
@@ -32,7 +32,7 @@ public class AuthApiController {
         return response;
     }
 
-    // API-04 로그아웃 (회원)
+    // 로그아웃 (회원)
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpSession session) {

@@ -1,4 +1,4 @@
-// 계정 잠금 해제 (API-10, MEM-07)
+// 계정 잠금 해제
 document.getElementById('unlockForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const employeeNo = e.target.elements['employeeNo'].value.trim();

@@ -16,13 +16,13 @@ import java.util.List;
 
 import static com.inzent.taskhistory.domain.QRequest.request;
 
-// RequestRepository의 QueryDSL 구현 (I-35)
+// RequestRepository의 QueryDSL 구현
 @RequiredArgsConstructor
 public class RequestRepositoryImpl implements RequestRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
 
-    // API-18 요청 목록: 요청현황·요청타입 필터, 최신순 (REQ-02)
+    // 요청 목록: 요청현황·요청타입 필터, 최신순
     @Override
     public Page<Request> search(RequestSearchCondition condition, Pageable pageable) {
         // 요청자와 처리자가 둘 다 Member라서 별칭을 따로 만든다

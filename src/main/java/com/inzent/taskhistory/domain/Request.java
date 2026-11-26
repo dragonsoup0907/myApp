@@ -10,7 +10,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
-// 사용자 요청 (관리자 권한 부여·해제, 팀 변경, 히스토리 삭제). 종류는 type으로 구분한다 (D-14)
+// 사용자 요청 (관리자 권한 부여·해제, 팀 변경, 히스토리 삭제). 종류는 type으로 구분한다
 @Entity
 @Table(name = "requests")
 @Getter

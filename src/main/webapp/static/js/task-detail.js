@@ -1,4 +1,4 @@
-// 업무 상세 (API-12, TSK-03)
+// 업무 상세
 async function loadDetail() {
     let me, task;
     try {
@@ -29,7 +29,7 @@ async function loadDetail() {
         document.getElementById('deleteButton').style.display = '';
     }
 
-    // 히스토리: 최신순. 삭제 요청 버튼은 작성자에게만 (TSK-07)
+    // 히스토리: 최신순. 삭제 요청 버튼은 작성자에게만
     document.getElementById('histories').innerHTML = task.histories.length === 0
         ? '<tr><td colspan="5">히스토리가 없습니다.</td></tr>'
         : task.histories.map(h => `
@@ -42,7 +42,7 @@ async function loadDetail() {
             </tr>`).join('');
 }
 
-// 히스토리 한 줄의 변경 내용. 업무 내용 변경은 접어 두고 펼치면 이전·이후 내용을 보여 준다 (TSK-03)
+// 히스토리 한 줄의 변경 내용. 업무 내용 변경은 접어 두고 펼치면 이전·이후 내용을 보여 준다
 function historyText(h) {
     if (h.action !== 'UPDATE') {
         return '업무 ' + label('action', h.action);

@@ -16,7 +16,7 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class LoginCheckInterceptor implements HandlerInterceptor {
 
-    public static final String LOGIN_MEMBER_ID = "loginMemberId"; // 세션: 회원 id만 저장 (I-12)
+    public static final String LOGIN_MEMBER_ID = "loginMemberId"; // 세션: 회원 id만 저장
     public static final String LOGIN_MEMBER = "loginMember";       // 요청: 이번 요청에서 조회한 회원
 
     private final MemberRepository memberRepository;
@@ -26,7 +26,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         Member member = findLoginMember(request);
 
         if (member == null) {
-            // API는 401 JSON, 화면은 로그인 화면으로 이동 (COM-08)
+            // API는 401 JSON, 화면은 로그인 화면으로 이동
             if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
                 throw new BusinessException(ErrorCode.UNAUTHENTICATED);
             }
@@ -42,7 +42,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         return true;
     }
 
-    // 세션의 회원 id로 매 요청 회원을 조회한다. 권한·팀 변경이 바로 반영된다 (I-12)
+    // 세션의 회원 id로 매 요청 회원을 조회한다. 권한·팀 변경이 바로 반영된다
     private Member findLoginMember(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session == null) {

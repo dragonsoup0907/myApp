@@ -26,7 +26,7 @@ public class TaskApiController {
     public PageResponse<TaskListResponse> list(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                                @RequestParam(defaultValue = "1") int page,
                                                TaskSearchCondition condition) {
-        // 화면의 page는 1부터, Spring Data는 0부터라 1을 뺀다. 한 페이지 10개 (I-16, I-36)
+        // 화면의 page는 1부터, Spring Data는 0부터라 1을 뺀다. 한 페이지 10개
         Pageable pageable = PageRequest.of(page - 1, 10);
         return taskService.list(loginMember, condition, pageable);
     }

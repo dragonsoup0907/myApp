@@ -1,4 +1,4 @@
-// 요청 목록 (API-18, REQ-02)
+// 요청 목록
 async function loadRequests(page) {
     const params = new URLSearchParams({ page });
     for (const [key, value] of Object.entries(formToObject(document.getElementById('filterForm')))) {

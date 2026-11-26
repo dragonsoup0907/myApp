@@ -1,4 +1,4 @@
-// 마이페이지: 정보 수정(API-06), 비밀번호 변경(API-07), 권한 요청(API-08), 팀 변경 요청(API-09), 내 요청 내역(API-17)
+// 마이페이지: 정보 수정, 비밀번호 변경, 권한 요청, 팀 변경 요청, 내 요청 내역
 let me;
 let teams = [];
 
@@ -26,7 +26,7 @@ function renderProfile() {
     profileForm.elements['name'].value = me.name;
     profileForm.elements['email'].value = me.email;
 
-    // 관리자가 아니면 부여 요청, 관리자면 해제 요청 (MEM-05)
+    // 관리자가 아니면 부여 요청, 관리자면 해제 요청
     document.getElementById('roleRequestTitle').textContent = me.isAdmin ? '관리자 권한 해제 요청' : '관리자 권한 부여 요청';
 
     // 현재 팀은 선택 목록에서 뺀다

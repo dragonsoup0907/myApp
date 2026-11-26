@@ -41,7 +41,7 @@ public class TaskService {
         return task.getId();
     }
 
-    // API-12 업무 상세: 같은 팀만, 관리자는 전체 (TSK-03, COM-03)
+    // 업무 상세: 같은 팀만, 관리자는 전체
     @Transactional(readOnly = true)
     public TaskDetailResponse getDetail(Long taskId, Member loginMember) {
         Task task = findTask(taskId);
@@ -99,7 +99,7 @@ public class TaskService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
-    // API-11 업무 목록: 회원은 같은 팀만, 관리자는 전체 (TSK-01, COM-03)
+    // 업무 목록: 회원은 같은 팀만, 관리자는 전체
     @Transactional(readOnly = true)
     public PageResponse<TaskListResponse> list(Member loginMember, TaskSearchCondition condition, Pageable pageable) {
         Team team = loginMember.isAdmin() ? null : loginMember.getTeam();

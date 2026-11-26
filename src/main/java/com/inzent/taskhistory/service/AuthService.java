@@ -20,7 +20,7 @@ public class AuthService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // API-03 로그인 (MEM-02)
+    // 로그인
     // 실패해도 실패 횟수와 잠금 시각은 저장해야 하므로 BusinessException은 롤백하지 않는다
     @Transactional(noRollbackFor = BusinessException.class)
     public LoginResponse login(LoginRequest request) {

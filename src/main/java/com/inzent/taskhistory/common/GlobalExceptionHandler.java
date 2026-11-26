@@ -17,7 +17,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
 
-// 모든 예외를 여기서 처리한다. URL이 /api/로 시작하면 JSON, 아니면 에러 화면 (I-14)
+// 모든 예외를 여기서 처리한다. URL이 /api/로 시작하면 JSON, 아니면 에러 화면
 @Slf4j
 @ControllerAdvice
 public class GlobalExceptionHandler {

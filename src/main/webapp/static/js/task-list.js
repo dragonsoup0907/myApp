@@ -1,4 +1,4 @@
-// 업무 목록 조회 (API-11, TSK-01, TSK-02)
+// 업무 목록 조회
 async function loadTasks(page) {
     const form = document.getElementById('searchForm');
     const params = new URLSearchParams({ page });

@@ -1,4 +1,4 @@
-// 업무 등록(API-13), 수정(API-14). TASK_ID가 null이면 등록
+// 업무 등록, 수정. TASK_ID가 null이면 등록
 const form = document.getElementById('taskForm');
 let original = null;   // 수정 전 값. 바뀐 항목만 보내기 위해 기억한다
 
@@ -11,7 +11,7 @@ function today() {
 
 async function init() {
     if (TASK_ID === null) {
-        form.elements['dueDate'].min = today();   // 마감일은 오늘 이후만 (TSK-04)
+        form.elements['dueDate'].min = today();   // 마감일은 오늘 이후만
         return;
     }
 
@@ -33,14 +33,14 @@ async function init() {
     form.elements['dueDate'].addEventListener('change', updateReasonHint);
 }
 
-// 사유가 필요한 경우 안내를 보여 준다 (D-08)
+// 사유가 필요한 경우 안내를 보여 준다
 function updateReasonHint() {
     const progressLowered = Number(form.elements['progress'].value) < original.progress;
     const dueDateChanged = form.elements['dueDate'].value !== original.dueDate;
     document.getElementById('reasonHint').style.display = (progressLowered || dueDateChanged) ? '' : 'none';
 }
 
-// PATCH: 바뀐 항목만 보낸다 (D-16)
+// PATCH: 바뀐 항목만 보낸다
 function changedFields(values) {
     const body = {};
     if (values.title !== original.title) body.title = values.title;

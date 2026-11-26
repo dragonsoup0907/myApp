@@ -41,7 +41,7 @@ public class JpaConfig {
         emf.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
 
         Properties props = new Properties();
-        props.put("hibernate.hbm2ddl.auto", "validate"); // 엔티티와 테이블이 다르면 시작할 때 실패 (I-04)
+        props.put("hibernate.hbm2ddl.auto", "validate"); // 엔티티와 테이블이 다르면 시작할 때 실패
         // 필드 이름 employeeNo → 칼럼 이름 employee_no 로 자동 변환 (Spring Boot 기본값과 같음)
         props.put("hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy");

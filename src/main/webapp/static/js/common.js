@@ -8,7 +8,7 @@ async function api(method, url, body) {
     const res = await fetch(CTX + '/api' + url, options);
     const data = res.status === 204 ? null : await res.json();
     if (!res.ok) {
-        // 로그인이 필요하면 로그인 화면으로 (COM-08)
+        // 로그인이 필요하면 로그인 화면으로
         if (data && data.code === 'UNAUTHENTICATED') {
             location.href = CTX + '/login';
         }

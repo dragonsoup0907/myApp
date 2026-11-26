@@ -17,13 +17,13 @@ import java.util.List;
 import static com.inzent.taskhistory.domain.QMember.member;
 import static com.inzent.taskhistory.domain.QTask.task;
 
-// TaskRepository의 QueryDSL 구현. 이름이 TaskRepository + Impl이면 Spring Data가 자동으로 연결한다 (I-35)
+// TaskRepository의 QueryDSL 구현. 이름이 TaskRepository + Impl이면 Spring Data가 자동으로 연결한다
 @RequiredArgsConstructor
 public class TaskRepositoryImpl implements TaskRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
 
-    // 업무 목록: 삭제 제외, 팀 필터, 검색·필터, 수정일 내림차순 (TSK-01, I-11)
+    // 업무 목록: 삭제 제외, 팀 필터, 검색·필터, 수정일 내림차순
     @Override
     public Page<Task> search(TaskSearchCondition condition, Team team, Pageable pageable) {
         List<Task> content = queryFactory

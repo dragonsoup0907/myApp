@@ -97,13 +97,13 @@ public class RequestService {
         return PageResponse.of(requestRepository.search(condition, pageable).map(RequestListResponse::from));
     }
 
-    // 요청 상세 (관리자, REQ-03)
+    // 요청 상세 (관리자)
     @Transactional(readOnly = true)
     public RequestDetailResponse getDetail(Long requestId) {
         return RequestDetailResponse.from(findRequest(requestId));
     }
 
-    // 요청 승인: 상태 변경과 종류별 처리를 같은 트랜잭션으로 (REQ-04, COM-09)
+    // 요청 승인: 상태 변경과 종류별 처리를 같은 트랜잭션으로
     @Transactional
     public RequestDecisionResponse approve(Long requestId, Long adminId) {
         decide(requestId, RequestStatus.APPROVED, adminId, null);
@@ -125,7 +125,7 @@ public class RequestService {
         return RequestDecisionResponse.from(request);
     }
 
-    // API-21 요청 거절 (REQ-04)
+    // 요청 거절
     @Transactional
     public RequestDecisionResponse reject(Long requestId, Long adminId, RejectRequest rejectRequest) {
         decide(requestId, RequestStatus.REJECTED, adminId, rejectRequest.rejectReason());

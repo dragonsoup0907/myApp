@@ -1,4 +1,4 @@
-// 요청 상세(API-19), 승인(API-20), 거절(API-21) (REQ-03, REQ-04)
+// 요청 상세, 승인, 거절
 let teams = [];
 
 function teamName(code) {
@@ -34,7 +34,7 @@ async function load() {
         return;
     }
 
-    // 팀 변경은 현재 팀 → 변경할 팀, 히스토리 삭제는 대상 히스토리를 함께 보여 준다 (REQ-03)
+    // 팀 변경은 현재 팀 → 변경할 팀, 히스토리 삭제는 대상 히스토리를 함께 보여 준다
     let extra = '';
     if (r.type === 'TEAM_CHANGE') {
         extra = `<tr><th>팀 변경</th><td>${esc(teamName(r.requester.team))} → ${esc(teamName(r.requestedTeam))}</td></tr>`;
