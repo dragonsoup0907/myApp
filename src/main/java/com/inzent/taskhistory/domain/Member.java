@@ -16,7 +16,6 @@ import java.time.LocalDateTime;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Member {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -54,11 +53,40 @@ public class Member {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    private static final int MAX_LOGIN_FAIL = 5;
+    private static final long LOCK_MINUTES = 15;
+
     public Member(String employeeNo, String password, String name, String email, Team team) {
         this.employeeNo = employeeNo;
         this.password = password;
         this.name = name;
         this.email = email;
         this.team = team;
+    }
+
+    // 잠긴 지 15분이 지나지 않았으면 잠긴 상태
+    public boolean isLocked(LocalDateTime now) {
+        return lockedAt != null && lockedAt.plusMinutes(LOCK_MINUTES).isAfter(now);
+    }
+
+    // 잠긴 지 15분이 지났으면 잠금을 풀고 실패 횟수를 0으로 (로그인 시도 전에 호출)
+    public void releaseExpiredLock(LocalDateTime now) {
+        if (lockedAt != null && !isLocked(now)) {
+            clearLoginFailure();
+        }
+    }
+
+    // 실패 횟수 +1, 5회가 되면 잠금 시각 기록
+    public void loginFailed(LocalDateTime now) {
+        loginFailCount++;
+        if (loginFailCount >= MAX_LOGIN_FAIL) {
+            lockedAt = now;
+        }
+    }
+
+    // 로그인 성공, 관리자 잠금 해제(API-10)에서 호출
+    public void clearLoginFailure() {
+        loginFailCount = 0;
+        lockedAt = null;
     }
 }

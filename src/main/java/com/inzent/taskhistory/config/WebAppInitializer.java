@@ -8,7 +8,7 @@ public class WebAppInitializer extends AbstractAnnotationConfigDispatcherServlet
 
     @Override
     protected Class<?>[] getRootConfigClasses() {
-        return new Class<?>[] { JpaConfig.class, QuerydslConfig.class };
+        return new Class<?>[] { RootConfig.class, JpaConfig.class, QuerydslConfig.class };
     }
 
     @Override
