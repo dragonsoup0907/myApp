@@ -89,4 +89,18 @@ public class Member {
         loginFailCount = 0;
         lockedAt = null;
     }
+
+    // 개인정보 수정: 보낸 항목만 바꾼다 (null이면 그대로)
+    public void updateProfile(String name, String email) {
+        if (name != null) {
+            this.name = name;
+        }
+        if (email != null) {
+            this.email = email;
+        }
+    }
+
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
 }

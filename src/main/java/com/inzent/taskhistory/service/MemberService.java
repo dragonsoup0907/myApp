@@ -4,7 +4,10 @@ import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.domain.Team;
+import com.inzent.taskhistory.dto.ChangePasswordRequest;
+import com.inzent.taskhistory.dto.MemberResponse;
 import com.inzent.taskhistory.dto.SignupRequest;
+import com.inzent.taskhistory.dto.UpdateProfileRequest;
 import com.inzent.taskhistory.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,7 +21,7 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // API-02 회원가입: 중복 확인 → 팀 확인 → bcrypt 해시 후 저장 (MEM-01, COM-05)
+    // 회원가입: 중복 확인 → 팀 확인 → bcrypt 해시 후 저장
     @Transactional
     public Long signup(SignupRequest request) {
         if (memberRepository.existsByEmployeeNo(request.employeeNo())) {
@@ -32,5 +35,33 @@ public class MemberService {
         Member member = new Member(request.employeeNo(), passwordEncoder.encode(request.password()),
                 request.name(), request.email(), team);
         return memberRepository.save(member).getId();
+    }
+
+    // API-06 개인정보 수정
+    @Transactional
+    public MemberResponse updateProfile(Long memberId, UpdateProfileRequest request) {
+        Member member = findMember(memberId);
+        // 이메일을 바꿀 때만 중복 확인 (지금 이메일과 같으면 통과)
+        if (request.email() != null && !request.email().equals(member.getEmail())
+                && memberRepository.existsByEmail(request.email())) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+        member.updateProfile(request.name(), request.email());
+        return MemberResponse.from(member);
+    }
+
+    // 비밀번호 변경: 현재 비밀번호가 맞아야 변경
+    @Transactional
+    public void changePassword(Long memberId, ChangePasswordRequest request) {
+        Member member = findMember(memberId);
+        if (!passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
+            throw new BusinessException(ErrorCode.INVALID_CURRENT_PASSWORD);
+        }
+        member.changePassword(passwordEncoder.encode(request.newPassword()));
+    }
+
+    private Member findMember(Long memberId) {
+        return memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 }

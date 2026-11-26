@@ -43,3 +43,7 @@ jdbc-*.properties
 
 ### .smarttomcat ###
 .smarttomcat/
+
+### POSTman ###
+resources.yaml
+workspace.globals.yaml
