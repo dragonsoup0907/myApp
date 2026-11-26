@@ -153,7 +153,7 @@ public class Task {
         return changes;
     }
 
-    // D-day: 완료·취소는 표시 안 함, 남은 날 D-n, 당일 D-Day, 지났으면 delay (TSK-02, D-13)
+    // D-day: 완료·취소는 표시 안 함, 남은 날 D-n, 당일 D-Day, 지났으면 delay
     public String dDay(LocalDate today) {
         if (status == TaskStatus.DONE || status == TaskStatus.CANCELED) {
             return null;

@@ -13,7 +13,7 @@ import java.util.List;
 @RequestMapping("/api/teams")
 public class TeamApiController {
 
-    // API-01 팀 목록 조회 (비회원)
+    // 팀 목록 조회 (비회원)
     @GetMapping
     public List<TeamResponse> list() {
         return Arrays.stream(Team.values()).map(TeamResponse::from).toList();

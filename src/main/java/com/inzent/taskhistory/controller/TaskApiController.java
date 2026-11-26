@@ -1,14 +1,14 @@
 package com.inzent.taskhistory.controller;
 
 import com.inzent.taskhistory.common.LoginCheckInterceptor;
+import com.inzent.taskhistory.common.PageResponse;
 import com.inzent.taskhistory.domain.Member;
-import com.inzent.taskhistory.dto.IdResponse;
-import com.inzent.taskhistory.dto.TaskCreateRequest;
-import com.inzent.taskhistory.dto.TaskDetailResponse;
-import com.inzent.taskhistory.dto.TaskUpdateRequest;
+import com.inzent.taskhistory.dto.*;
 import com.inzent.taskhistory.service.TaskService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -48,5 +48,15 @@ public class TaskApiController {
     public void delete(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                        @PathVariable Long taskId) {
         taskService.delete(taskId, loginMember);
+    }
+
+    // 업무 목록 조회 (회원)
+    @GetMapping
+    public PageResponse<TaskListResponse> list(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
+                                               @RequestParam(defaultValue = "1") int page,
+                                               TaskSearchCondition condition) {
+        // 화면의 page는 1부터, Spring Data는 0부터라 1을 뺀다. 한 페이지 10개 (I-16, I-36)
+        Pageable pageable = PageRequest.of(page - 1, 10);
+        return taskService.list(loginMember, condition, pageable);
     }
 }
