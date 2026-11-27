@@ -28,7 +28,7 @@ public class TaskService {
     private final TaskHistoryRepository taskHistoryRepository;
     private final MemberRepository memberRepository;
 
-    // 업무 등록: 
+    // 업무 등록
     @Transactional
     public Long create(Long memberId, TaskCreateRequest request) {
         // 마감일은 오늘 이후만 (오늘 포함)
@@ -154,7 +154,7 @@ public class TaskService {
                 title = keyword;
             }
         }
-        
+
         // 검색 후 페이지네이션
         Page<Task> tasks = taskRepository.search(team, condition.status(), condition.importance(),
                 title, writerName, pageable);
