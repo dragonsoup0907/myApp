@@ -128,6 +128,11 @@ public class Task {
             newStatus = TaskStatus.IN_PROGRESS;
         }
 
+        // 대기중 업무의 진행도만 올린 경우 - 상태 진행으로 수정
+        if (progress != null && progress > 0 && progress < 100 && status == null && this.status == TaskStatus.WAITING) {
+            newStatus = TaskStatus.IN_PROGRESS;
+        }
+
         // 진행도 100이면 상태가 완료여야 됨
         if ((newProgress == 100) != (newStatus == TaskStatus.DONE)) {
             throw new BusinessException(ErrorCode.INVALID_PROGRESS_STATUS);
