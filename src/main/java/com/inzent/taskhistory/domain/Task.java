@@ -100,6 +100,7 @@ public class Task {
      */
     public List<FieldChange> update(String title, String content, Importance importance, LocalDate dueDate,
                                     Integer progress, TaskStatus status, String reason) {
+        // 1. 데이터 정합서 맞추기
         // 최신 진행도
         int newProgress = this.progress;
         if (progress != null) {
