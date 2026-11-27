@@ -100,20 +100,34 @@ public class Task {
      */
     public List<FieldChange> update(String title, String content, Importance importance, LocalDate dueDate,
                                     Integer progress, TaskStatus status, String reason) {
-        // 1. 진행도·상태 연동 결과를 먼저 정한다
-        int newProgress = progress != null ? progress : this.progress;
-        TaskStatus newStatus = status != null ? status : this.status;
+        // 최신 진행도
+        int newProgress = this.progress;
+        if (progress != null) {
+            newProgress = progress;
+        }
 
+        // 최신 상태
+        TaskStatus newStatus = this.status;
+        if (status != null) {
+            newStatus = status;
+        }
+
+        // 완료로 바꾸고 진행도를 수정안한 경우 - 진행도 100으로 변경
         if (status == TaskStatus.DONE && progress == null) {
-            newProgress = 100;                       // 완료로 바꾸면 진행도 100
+            newProgress = 100;
         }
+
+        // 진행도 100으로 바꾸고 상태를 수정안한경우 - 상태 완료로 수정
         if (progress != null && progress == 100 && status == null) {
-            newStatus = TaskStatus.DONE;             // 진행도 100이면 완료
+            newStatus = TaskStatus.DONE;
         }
+
+        // 완료된 업무의 진행도만 낮춘 경우 - 상태 진행으로 수정
         if (progress != null && progress < 100 && status == null && this.status == TaskStatus.DONE) {
-            newStatus = TaskStatus.IN_PROGRESS;      // 완료된 업무의 진행도를 낮추면 재오픈
+            newStatus = TaskStatus.IN_PROGRESS;
         }
-        // 진행도 100과 완료는 항상 함께여야 한다
+
+        // 진행도 100이면 상태가 완료여야 됨
         if ((newProgress == 100) != (newStatus == TaskStatus.DONE)) {
             throw new BusinessException(ErrorCode.INVALID_PROGRESS_STATUS);
         }
@@ -153,15 +167,27 @@ public class Task {
         return changes;
     }
 
-    // D-day: 완료·취소는 표시 안 함, 남은 날 D-n, 당일 D-Day, 지났으면 delay
+    // D-day
     public String dDay(LocalDate today) {
+        // 완료 취소는 표시 안함
         if (status == TaskStatus.DONE || status == TaskStatus.CANCELED) {
             return null;
         }
+
+        // D-day 계산
         long days = ChronoUnit.DAYS.between(today, dueDate);
+
+        // 1일 이상 남은 경우
         if (days > 0) {
             return "D-" + days;
         }
-        return days == 0 ? "D-Day" : "delay";
+
+        // D-day
+        else if (days == 0) {
+            return "D-Day";
+        }
+
+        // delay
+        return "delay";
     }
 }

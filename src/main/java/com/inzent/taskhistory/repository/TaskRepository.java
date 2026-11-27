@@ -13,12 +13,12 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface TaskRepository extends JpaRepository<Task, Long> {
-    // 상세 조회: 작성자를 함께 가져온다
+    // 상세 조회: 작성자를 함께 가져옴
     @Query("select t from Task t join fetch t.writer where t.id = :id")
     Optional<Task> findWithWriterById(@Param("id") Long id);
 
     // 업무 목록: 삭제 제외, 팀 필터, 검색·필터, 수정일 내림차순
-    // 값이 null인 조건은 "(:값 is null or ...)"가 참이 되어 건너뛴다 (관리자는 team = null → 전체 팀)
+    // 값이 null인 조건은 "(:값 is null or ...)"가 참이 되어 건너뜀
     @Query(value = """
             select t from Task t join fetch t.writer m
             where t.deletedAt is null

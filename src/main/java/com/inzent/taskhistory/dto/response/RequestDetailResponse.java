@@ -26,7 +26,10 @@ public record RequestDetailResponse(
 
     public static RequestDetailResponse from(Request r) {
         Member m = r.getRequester();
-        String decidedByName = r.getDecidedBy() != null ? r.getDecidedBy().getName() : null;
+        String decidedByName = null;
+        if (r.getDecidedBy() != null) {
+            decidedByName = r.getDecidedBy().getName();
+        }
 
         TargetHistory targetHistory = null;
         TaskHistory h = r.getHistory();

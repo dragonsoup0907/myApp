@@ -50,10 +50,13 @@ public class TaskService {
     @Transactional(readOnly = true)
     public TaskDetailResponse getDetail(Long taskId, Member loginMember) {
         Task task = findTask(taskId);
+
         // 같은 팀인지, 관리자인지 확인
         if (!loginMember.isAdmin() && task.getTeam() != loginMember.getTeam()) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
+
+        // 업무 + 히스토리 조회
         return toDetail(task);
     }
 
@@ -66,6 +69,8 @@ public class TaskService {
         if (!loginMember.isAdmin() && !task.getWriter().getId().equals(loginMember.getId())) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
+
+        // 작성자 조회
         Member actor = findMember(loginMember.getId());
 
         // 바뀐 항목마다 history update
@@ -81,10 +86,12 @@ public class TaskService {
     // 업무 삭제 (소프트 삭제)
     @Transactional
     public void delete(Long taskId, Member loginMember) {
+        // 업무 조회
         Task task = findTask(taskId);
+
+        // 관리자인지이거나 작성자인지 확인
         boolean isWriter = task.getWriter().getId().equals(loginMember.getId());
-        
-        // 관리자인지, 작성자인지 확인
+
         if (!loginMember.isAdmin() && !isWriter) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
@@ -92,7 +99,7 @@ public class TaskService {
         // 업무 삭제
         task.delete(loginMember.isAdmin(), LocalDateTime.now());
 
-        // 히스토리 삭제 처리
+        // 히스토리에 삭제 이력 추가
         taskHistoryRepository.save(TaskHistory.deleted(task, findMember(loginMember.getId())));
     }
 
@@ -108,9 +115,12 @@ public class TaskService {
         return task;
     }
 
-    // 업무의 히스토리 조회
+    // 업무 + 히스토리 조회
     private TaskDetailResponse toDetail(Task task) {
+        // 업무 히스토리 조회
         List<TaskHistory> histories = taskHistoryRepository.findVisibleByTaskId(task.getId());
+
+        // 변환 업무+히스토리
         return TaskDetailResponse.of(task, histories, LocalDate.now());
     }
     
@@ -127,7 +137,11 @@ public class TaskService {
     // 업무 목록
     @Transactional(readOnly = true)
     public PageResponse<TaskListResponse> list(Member loginMember, TaskSearchCondition condition, Pageable pageable) {
-        Team team = loginMember.isAdmin() ? null : loginMember.getTeam();
+        // 관리자는 전체 팀(null), 일반 회원은 자기 팀만
+        Team team = null;
+        if (!loginMember.isAdmin()) {
+            team = loginMember.getTeam();
+        }
 
         // 검색어는 검색 종류에 따라 제목 또는 작성자 이름 중 한 곳에만 넣는다. 검색어가 없으면 둘 다 null
         String title = null;

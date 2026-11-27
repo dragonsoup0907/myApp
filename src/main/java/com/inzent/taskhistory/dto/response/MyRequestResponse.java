@@ -16,7 +16,10 @@ public record MyRequestResponse(
 ) {
 
     public static MyRequestResponse from(Request r) {
-        String decidedByName = r.getDecidedBy() != null ? r.getDecidedBy().getName() : null;
+        String decidedByName = null;
+        if (r.getDecidedBy() != null) {
+            decidedByName = r.getDecidedBy().getName();
+        }
         return new MyRequestResponse(r.getId(), r.getType(), r.getStatus(), r.getCreatedAt(),
                 decidedByName, r.getDecidedAt(), r.getRejectReason());
     }

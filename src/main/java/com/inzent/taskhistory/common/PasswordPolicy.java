@@ -17,7 +17,7 @@ public final class PasswordPolicy {
     public static final String DIGIT_REGEX = ".*[0-9].*";
     public static final String DIGIT_MESSAGE = "비밀번호에 숫자가 하나 이상 있어야 합니다.";
 
-    // 특수문자 포함: [^...]는 "괄호 안의 것이 아닌 글자", 즉 영문도 숫자도 아닌 글자
+    // 특수문자 포함: 영문도 숫자도 아닌 글자
     public static final String SPECIAL_REGEX = ".*[^A-Za-z0-9].*";
     public static final String SPECIAL_MESSAGE = "비밀번호에 특수문자가 하나 이상 있어야 합니다.";
 

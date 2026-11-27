@@ -45,7 +45,10 @@ public class RequestService {
         }
 
         // 관리자면 해제 관리자가 아니면 부여
-        RequestType type = member.isAdmin() ? RequestType.ROLE_REVOKE : RequestType.ROLE_GRANT;
+        RequestType type = RequestType.ROLE_GRANT;
+        if (member.isAdmin()) {
+            type = RequestType.ROLE_REVOKE;
+        }
         
         // 관리자 권한 요청 저장
         Request saved = requestRepository.save(Request.role(member, type, request.reason()));

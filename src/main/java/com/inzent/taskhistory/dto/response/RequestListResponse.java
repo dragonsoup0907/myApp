@@ -15,7 +15,10 @@ public record RequestListResponse(
 ) {
 
     public static RequestListResponse from(Request r) {
-        String decidedByName = r.getDecidedBy() != null ? r.getDecidedBy().getName() : null;
+        String decidedByName = null;
+        if (r.getDecidedBy() != null) {
+            decidedByName = r.getDecidedBy().getName();
+        }
         return new RequestListResponse(r.getId(), r.getRequester().getEmployeeNo(), r.getRequester().getName(),
                 r.getStatus(), r.getType(), r.getCreatedAt(), decidedByName, r.getDecidedAt());
     }

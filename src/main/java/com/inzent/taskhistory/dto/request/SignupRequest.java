@@ -24,7 +24,6 @@ public record SignupRequest(
         @NotBlank @Email @Size(max = 255)
         String email,
 
-        // enum이 아닌 문자열로 받는다. 없는 팀이면 INVALID_TEAM으로 응답하기 위해서다 (API 명세)
         @NotBlank
         String team
 ) {

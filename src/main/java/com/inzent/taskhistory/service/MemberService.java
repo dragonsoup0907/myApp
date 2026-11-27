@@ -74,6 +74,7 @@ public class MemberService {
         if (member == null) {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
         }
+        // 로그인 시도 횟수 초기화
         member.clearLoginFailure();
     }
     
