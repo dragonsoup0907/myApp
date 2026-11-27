@@ -159,6 +159,7 @@ public class TaskService {
         Page<Task> tasks = taskRepository.search(team, condition.status(), condition.importance(),
                 title, writerName, pageable);
 
+        // 응답 DTO로 변환 (D-day는 오늘 날짜 기준으로 계산)
         LocalDate today = LocalDate.now();
         List<TaskListResponse> content = new ArrayList<>();
         for (Task task : tasks.getContent()) {
