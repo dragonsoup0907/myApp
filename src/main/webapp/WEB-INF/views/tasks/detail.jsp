@@ -28,12 +28,8 @@
 </p>
 
 <h3>업무 히스토리</h3>
-<table>
-    <thead>
-    <tr><th>변경일시</th><th>변경자</th><th>변경 내용</th><th>사유</th></tr>
-    </thead>
-    <tbody id="histories"></tbody>
-</table>
+<%-- 높이가 정해진 상자 안에서 스크롤 (요약의 최근 활동과 같은 모양) --%>
+<div class="box activity" id="histories" style="max-width:900px"></div>
 <script src="${pageContext.request.contextPath}/static/js/task-detail.js"></script>
 </body>
 </html>

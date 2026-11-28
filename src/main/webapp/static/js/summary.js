@@ -168,26 +168,6 @@ function activityText(a) {
     return `<b>${esc(a.actorName)}</b>님이 ${text} ${badge}`;
 }
 
-// "2026-11-28T10:00:00" → 오늘 / 어제 / 11월 25일
-function dayLabel(dateTime) {
-    const date = new Date(dateTime);
-    const today = new Date();
-    const yesterday = new Date();
-    yesterday.setDate(today.getDate() - 1);
-    if (date.toDateString() === today.toDateString()) return '오늘';
-    if (date.toDateString() === yesterday.toDateString()) return '어제';
-    return `${date.getMonth() + 1}월 ${date.getDate()}일`;
-}
-
-// 12분 전, 3시간 전, 하루가 넘으면 11-25 14:20
-function relativeTime(dateTime) {
-    const minutes = Math.floor((Date.now() - new Date(dateTime).getTime()) / 60000);
-    if (minutes < 1) return '방금';
-    if (minutes < 60) return minutes + '분 전';
-    if (minutes < 60 * 24) return Math.floor(minutes / 60) + '시간 전';
-    return dateTime.slice(5, 16).replace('T', ' ');
-}
-
 // "2026-11-23" → "11/23(월)"
 function shortDate(date) {
     const d = new Date(date + 'T00:00:00');

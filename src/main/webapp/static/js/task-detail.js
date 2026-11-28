@@ -49,16 +49,20 @@ function render(detail) {
                 <td><button type="button" data-delete="${i}">삭제</button></td>
             </tr>`).join('');
 
-    // 히스토리: 최신순
-    document.getElementById('histories').innerHTML = task.histories.length === 0
-        ? '<tr><td colspan="4">히스토리가 없습니다.</td></tr>'
-        : task.histories.map(h => `
-            <tr>
-                <td>${fmt(h.createdAt)}</td>
-                <td>${esc(h.actorName)}</td>
-                <td>${historyText(h, true)}</td>
-                <td>${esc(h.reason)}</td>
-            </tr>`).join('');
+    // 히스토리: 최신순, 날짜별로 묶어 상자 안에서 스크롤
+    let html = '';
+    let lastDay = null;
+    for (const h of task.histories) {
+        const day = dayLabel(h.createdAt);
+        if (day !== lastDay) {
+            html += `<div class="day">${day}</div>`;
+            lastDay = day;
+        }
+        html += `<div class="item"><b>${esc(h.actorName)}</b> · ${historyText(h, true)}
+            ${h.reason ? `<div>사유: ${esc(h.reason)}</div>` : ''}
+            <div class="muted" title="${fmt(h.createdAt)}">${relativeTime(h.createdAt)}</div></div>`;
+    }
+    document.getElementById('histories').innerHTML = html || '<p class="muted">히스토리가 없습니다.</p>';
 }
 
 function subtaskUrl(subtask) {

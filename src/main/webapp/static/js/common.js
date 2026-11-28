@@ -126,6 +126,26 @@ function historyText(h, showContent) {
     }
 }
 
+// 날짜 묶음 머리 (요약 최근 활동, 업무 히스토리): "2026-11-28T10:00:00" → 오늘 / 어제 / 11월 25일
+function dayLabel(dateTime) {
+    const date = new Date(dateTime);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return '오늘';
+    if (date.toDateString() === yesterday.toDateString()) return '어제';
+    return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+
+// 12분 전, 3시간 전, 하루가 넘으면 11-25 14:20
+function relativeTime(dateTime) {
+    const minutes = Math.floor((Date.now() - new Date(dateTime).getTime()) / 60000);
+    if (minutes < 1) return '방금';
+    if (minutes < 60) return minutes + '분 전';
+    if (minutes < 60 * 24) return Math.floor(minutes / 60) + '시간 전';
+    return dateTime.slice(5, 16).replace('T', ' ');
+}
+
 // 페이지 번호 버튼
 function renderPaging(element, pageData, onClick) {
     // 요청한 페이지가 마지막 페이지를 넘으면(그 사이 데이터가 줄어든 경우 등) 마지막 페이지를 다시 불러온다
