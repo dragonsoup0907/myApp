@@ -5,7 +5,7 @@
 | 대상 시스템 | taskhistory (업무 이력 관리) |
 | 변경 내용 | 팀을 **스페이스**로 대체(만든 사람이 이메일로 초대·내보내기), 이메일 로그인, 관리자·요청 기능 제거, **에픽 → 업무 → 하위 작업** 3단계, 업무·하위 작업 담당자, 진행도 자동 계산, 업무 보드(Jira Board 방식), 요약(Jira Summary 방식), 주간보고 |
 | 작성일 | 2026-11-28 |
-| 상태 | 초안 v3 (스페이스 기준으로 다시 작성. 10.2 "남은 결정 사항" 확정 후 구현 시작) |
+| 상태 | 확정본 (구현 시작 가능) |
 
 ---
 
@@ -251,7 +251,7 @@ webapp
 | FR-SPC-10 | 내보낸 사람·나간 사람이 쓴 업무는 스페이스에 그대로 남고, 남은 멤버가 이어서 수정한다. 작성자 이름 옆에 "(나감)"을 표시한다. | M |
 | FR-SPC-11 | 내보내진 사람은 그 순간부터 스페이스와 업무를 볼 수 없다(다음 요청부터 403). | M |
 | FR-SPC-12 | 메뉴에 현재 스페이스 이름과 스페이스 바꾸기 선택 상자를 둔다. 스페이스 안 메뉴는 [업무 목록] [보드] [요약] [멤버]. | M |
-| FR-SPC-13 | 주인은 스페이스를 삭제(숨김)할 수 있다. 삭제된 스페이스는 모든 멤버의 목록에서 사라진다. | S |
+| FR-SPC-13 | 주인은 스페이스를 **영구 삭제**할 수 있다. 에픽, 업무, 하위 작업, 히스토리, 삭제 기록, 멤버를 한 트랜잭션에서 모두 지운다. 삭제 전 경고창: "스페이스 [이름]을 삭제하면 에픽 N개, 업무 N건, 하위 작업 N건과 모든 히스토리가 삭제되며 되돌릴 수 없습니다. 확인을 위해 스페이스 이름을 입력하세요." 이름을 똑같이 입력해야 [삭제]가 눌린다. 서버 로그에 한 줄 남긴다(스페이스가 없어지므로 DB 기록은 남지 않음). | S |
 | FR-SPC-14 | 마지막으로 연 스페이스를 기억해 로그인 후 그 스페이스로 바로 간다(`localStorage`, 실패는 무시). | C |
 
 ### 5.3 업무 (권한 기준 변경)
@@ -268,6 +268,7 @@ webapp
 | FR-TSK-08 | 삭제는 **영구 삭제**다. 업무, 하위 작업, 히스토리를 한 트랜잭션에서 모두 지운다. 소프트 삭제(`deleted_at`)는 없앤다. 업무 상태와 상관없이 삭제할 수 있다. | M |
 | FR-TSK-09 | 삭제 버튼을 누르면 경고 확인창을 띄운다: "이 업무를 삭제하면 업무 내용, 업무 히스토리 N건, 하위 작업 N건이 모두 삭제되며 되돌릴 수 없습니다. 삭제할까요?" (N은 현재 건수). 확인해야만 삭제 요청을 보낸다. | M |
 | FR-TSK-10 | **삭제 기록**: 업무를 지우면 `deletion_logs`에 스페이스, 종류(업무), 제목, 에픽 이름, 지운 사람, 지운 시각을 남긴다. 요약의 최근 활동에 "홍길동님이 [배치 개선] 업무를 삭제했습니다"로 보여 준다(링크 없음). 서버 로그에도 한 줄 남긴다. | M |
+| FR-TSK-16 | **동시 수정 막기**: 업무에 버전 번호(`version`)를 둔다(JPA `@Version`). 업무 수정·보드 이동 요청은 화면이 받은 `version`을 함께 보내고, 그 사이 다른 사람이 먼저 바꿨으면 409 `TASK_CONFLICT`("다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하세요.")를 돌려준다. 화면은 메시지를 보여 주고 최신 내용을 다시 불러온다. 하위 작업 변경이 정확히 같은 순간에 겹쳐 생기는 낙관적 잠금 예외도 같은 오류로 돌려준다. | M |
 | FR-TSK-11 | 업무 상태는 대기중·진행중·완료 3개다. 진행하다 접는 업무는 **완료**로 처리한다(별도 취소 상태 없음). | M |
 | FR-TSK-05 | 업무 목록에 [내 업무] 필터를 추가한다. **내 업무** = 내가 업무 담당자이거나, 내가 담당자인 하위 작업이 있는 업무. | S |
 | FR-TSK-06 | **내 업무** 화면(`/my-tasks`): 내가 멤버인 모든 스페이스의 내 업무(FR-TSK-05 기준)를 스페이스·에픽 이름과 함께 보여 준다. 하위 작업만 맡은 업무에는 "하위 작업 담당" 표시. 완료는 기본으로 숨기고 체크하면 보여 준다. | S |
@@ -454,7 +455,7 @@ webapp
 
 ## 6. API 명세 (초안)
 
-공통: 비회원 API를 뺀 나머지는 로그인 필요(없으면 401 `UNAUTHENTICATED`). 오류 형식은 기존 `ErrorResponse { code, message, errors }`. `{spaceId}`가 들어간 API는 멤버가 아니면 403 `FORBIDDEN`, 없거나 삭제된 스페이스는 404 `SPACE_NOT_FOUND`.
+공통: 비회원 API를 뺀 나머지는 로그인 필요(없으면 401 `UNAUTHENTICATED`). 오류 형식은 기존 `ErrorResponse { code, message, errors }`. `{spaceId}`가 들어간 API는 멤버가 아니면 403 `FORBIDDEN`, 없는 스페이스는 404 `SPACE_NOT_FOUND`.
 
 ### 6.1 회원·인증 (변경)
 | 메서드 · 주소 | 권한 | 변경 |
@@ -471,9 +472,9 @@ webapp
 |---|---|---|
 | `GET /api/spaces` | 회원 | → `[{ id, name, ownerName, memberCount, isOwner }]` 내가 멤버인 스페이스 |
 | `POST /api/spaces` | 회원 | `{ name }` → 201 `{ id }` |
-| `GET /api/spaces/{spaceId}` | 멤버 | → `{ id, name, owner: { id, name }, isOwner }` |
+| `GET /api/spaces/{spaceId}` | 멤버 | → `{ id, name, owner: { id, name }, isOwner, epicCount, taskCount, subtaskCount }` |
 | `PATCH /api/spaces/{spaceId}` | 주인 | `{ name }` → 200 |
-| `DELETE /api/spaces/{spaceId}` | 주인 | → 204 (숨김, FR-SPC-13) |
+| `DELETE /api/spaces/{spaceId}` | 주인 | → 204 영구 삭제 (FR-SPC-13). 경고창 건수는 `GET /api/spaces/{spaceId}`의 `epicCount`, `taskCount`, `subtaskCount` |
 | `GET /api/spaces/{spaceId}/members` | 멤버 | → `[{ memberId, name, email, isOwner, joinedAt }]` |
 | `POST /api/spaces/{spaceId}/members` | 주인 | `{ email }` → 201 멤버 1건 |
 | `DELETE /api/spaces/{spaceId}/members/{memberId}` | 주인 | → 204 내보내기 |
@@ -486,8 +487,8 @@ webapp
 | `GET /api/spaces/{spaceId}/tasks` | 멤버 | 기존 `GET /api/tasks`를 옮김. 파라미터에 `mine`, `epicId` 추가, `searchType`에 `ASSIGNEE` 추가. 응답에 `epicName`, `assigneeName` 추가 |
 | `POST /api/spaces/{spaceId}/tasks` | 멤버 | 기존 `POST /api/tasks`를 옮김. 본문에 `epicId`(필수), `assigneeId`(선택, 없으면 작성자), `subtasks: [{ title, assigneeId? }]`(선택, 담당자 없으면 작성자) 추가. 오류 `EPIC_NOT_FOUND`, `NOT_SPACE_MEMBER` |
 | `GET /api/tasks/mine` | 회원 | 새로 추가. 내 업무(모든 스페이스), `includeClosed`, `page` |
-| `GET /api/tasks/{taskId}` | 멤버 | 응답에 `space: { id, name }`, `epic: { id, name }`, `assignee: { id, name, left }`, `subtasks: [{ id, title, done, assignee: { id, name, left } }]`, 작성자 `left`, 경고창용 `historyCount` 추가, `progress`는 `null` 가능 |
-| `PATCH /api/tasks/{taskId}` | 멤버 | 본문에서 `progress` 제거, `status`는 3개만, `epicId`·`assigneeId` 추가. `INVALID_PROGRESS_STATUS` 제거 |
+| `GET /api/tasks/{taskId}` | 멤버 | 응답에 `space: { id, name }`, `epic: { id, name }`, `assignee: { id, name, left }`, `version`, `subtasks: [{ id, title, done, assignee: { id, name, left } }]`, 작성자 `left`, 경고창용 `historyCount` 추가, `progress`는 `null` 가능 |
+| `PATCH /api/tasks/{taskId}` | 멤버 | 본문에서 `progress` 제거, `status`는 3개만, `epicId`·`assigneeId` 추가, **`version`(필수)** 추가. 오류 `TASK_CONFLICT`(409) 추가, `INVALID_PROGRESS_STATUS` 제거 |
 | `DELETE /api/tasks/{taskId}` | 멤버 | 상태 상관없이 영구 삭제 + 삭제 기록(FR-TSK-08, 10) |
 | `POST /api/tasks/{taskId}/histories/{historyId}/delete-requests` | - | **삭제** |
 
@@ -527,7 +528,7 @@ webapp
           "importance": "HIGH", "epic": { "id": 2, "name": "검색 개편" },
           "assignee": { "id": 3, "name": "홍길동", "left": false },
           "dueDate": "2026-12-01", "dDay": "D-3",
-          "updatedAt": "2026-11-27T10:00:00"
+          "updatedAt": "2026-11-27T10:00:00", "version": 4
         }
       ]
     }
@@ -738,7 +739,7 @@ webapp
 | NFR-05 | 권한은 서버에서 검사한다. 화면에서 버튼을 숨기는 것은 표시용이다. |
 | NFR-06 | 최신 Chrome·Edge에서 동작한다(HTML5 DnD, `conic-gradient`, `<dialog>`, 클립보드 복사). |
 | NFR-07 | 2장 코딩·주석 스타일을 따른다. 코드 주석에 요구사항 번호를 쓰지 않는다. |
-| NFR-08 | 동시에 같은 업무를 바꾸면 마지막 요청이 반영된다(기존과 같음). 보드 이동 후 다시 불러와 최신 값을 보여 준다. |
+| NFR-08 | 같은 업무를 동시에 바꾸면 먼저 저장한 쪽이 반영되고 나중 쪽은 `TASK_CONFLICT`를 받는다(FR-TSK-16). 보드 이동 후 다시 불러와 최신 값을 보여 준다. |
 | NFR-09 | 멤버를 내보내면 다음 요청부터 바로 막힌다. 권한은 세션에 저장하지 않고 요청마다 DB에서 확인한다(지금 `LoginCheckInterceptor`와 같은 방식). |
 
 ---
@@ -761,13 +762,13 @@ webapp
 **새로 만들기**
 | 위치 | 파일 | 내용 |
 |---|---|---|
-| domain | `Space` | 이름, 주인(`ManyToOne` LAZY), `createdAt`, `deletedAt`. `rename()`, `changeOwner()`, `delete()`, `isOwner(memberId)` |
+| domain | `Space` | 이름, 주인(`ManyToOne` LAZY), `createdAt`. `rename()`, `changeOwner()`, `isOwner(memberId)` |
 | domain | `SpaceMember` | 스페이스·회원(`ManyToOne` LAZY), `joinedAt` |
 | domain | `Subtask` | 업무·담당자(`ManyToOne` LAZY), 제목, 완료 여부, `createdAt`. `assign(member)` |
 | domain | `Epic` | 스페이스(`ManyToOne` LAZY), 이름, 설명, `createdAt`. `update(name, description)` |
 | domain | `DeletionLog`, `DeletionTarget`(enum `TASK`, `EPIC`) | 스페이스, 종류, 제목, 에픽 이름, 지운 사람, `deletedAt`. 수정 없음 |
 | repository | `SpaceRepository`, `SpaceMemberRepository`, `SubtaskRepository`, `EpicRepository`, `DeletionLogRepository` | |
-| service | `SpaceService` | 만들기(기본 에픽 함께)·초대·내보내기·나가기·주인 넘기기 |
+| service | `SpaceService` | 만들기(기본 에픽 함께)·초대·내보내기·나가기·주인 넘기기·영구 삭제(삭제 기록 → 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순) |
 | service | `EpicService` | 등록·검색·수정·삭제(업무 있으면 막음, 삭제 기록) |
 | service | `SpaceAccess` (`@Component`) | **권한 검사 한 곳**: `requireMember(spaceId, member)`, `requireOwner(spaceId, member)` |
 | service | `SubtaskService`, `BoardService`, `SummaryService`, `WeeklyReportService` | 주간보고: 주 범위 계산, 완료 업무·하위 작업 조회 |
@@ -781,20 +782,21 @@ webapp
 | 파일 | 내용 |
 |---|---|
 | `Member` | `employeeNo`, `team`, `admin` 필드와 `grantAdmin()`·`revokeAdmin()`·`changeTeam()` 제거. 생성자 `(password, name, email)` |
-| `Task` | `team` → `space`(`ManyToOne` LAZY, 변경 불가). `epic`·`assignee`(`ManyToOne` LAZY, 필수) 추가, `update()`에서 에픽·담당자 변경도 `FieldChange`로. `progress` → `Integer`(NULL 허용). `update()`에서 진행도 인자 제거·하위 작업 건수 받기. `recalculateProgress(int total, int done)` 추가(바뀐 항목을 `List<FieldChange>`로) |
+| `Task` | `@Version private int version` 추가. `team` → `space`(`ManyToOne` LAZY, 변경 불가). `epic`·`assignee`(`ManyToOne` LAZY, 필수) 추가, `update()`에서 에픽·담당자 변경도 `FieldChange`로. `progress` → `Integer`(NULL 허용). `update()`에서 진행도 인자 제거·하위 작업 건수 받기. `recalculateProgress(int total, int done)` 추가(바뀐 항목을 `List<FieldChange>`로) |
 | `HistoryField` | `EPIC`, `ASSIGNEE`, `SUBTASK_ADD`, `SUBTASK_DONE`, `SUBTASK_UNDONE`, `SUBTASK_DELETE`, `SUBTASK_ASSIGNEE` 추가 |
 | `TaskHistory` | `hide()` 제거(숨김 칼럼·조회 조건은 유지) |
 | `MemberRepository` | `findByEmployeeNo`, `existsByEmployeeNo`, `countByAdmin` 제거, `findByEmail` 추가 |
 | `TaskRepository` | `search`의 팀 조건을 스페이스 조건으로, 작성자 조건 추가. 보드·요약·내 업무 쿼리 추가 |
 | `TaskHistoryRepository` | 최근 활동, 최근 완료 업무 수 추가 |
-| `TaskService` | 팀·관리자 검사를 `SpaceAccess`로 교체, 에픽·담당자 확인(같은 스페이스, 현재 멤버), 하위 작업 함께 등록. 삭제: 멤버 확인 → 삭제 기록 저장 → 하위 작업·히스토리·업무 순서로 영구 삭제 → 로그 한 줄 |
+| `TaskService` | 수정 요청의 `version`이 엔티티와 다르면 `TASK_CONFLICT`. 팀·관리자 검사를 `SpaceAccess`로 교체, 에픽·담당자 확인(같은 스페이스, 현재 멤버), 하위 작업 함께 등록. 삭제: 멤버 확인 → 삭제 기록 저장 → 하위 작업·히스토리·업무 순서로 영구 삭제 → 로그 한 줄 |
 | `TaskStatus` | `ON_HOLD`, `CANCELED` 제거. 단 `common.js`의 `LABELS.status`에는 보류·취소 이름을 남긴다(옛 히스토리 "진행중 → 보류" 표시용) |
 | `HistoryAction` | `DELETE` 제거 |
 | `TaskHistoryRepository`, `SubtaskRepository` | 업무별 일괄 삭제(`@Modifying @Query("delete from ... where task.id = :taskId")`) |
 | `AuthService`, `MemberService` | 이메일 로그인, 가입 간소화, 이메일 변경 시 비밀번호 확인, `unlock()` 제거 |
 | `LoginCheckInterceptor` | `@AdminOnly` 검사 제거 |
+| `GlobalExceptionHandler` | `ObjectOptimisticLockingFailureException`(낙관적 잠금 실패)을 `TASK_CONFLICT`로 바꿔 응답 |
 | `WebConfig` | 인터셉터 예외 경로에서 `/api/teams` 제거 |
-| `ErrorCode` | 추가: `SPACE_NOT_FOUND`, `ALREADY_SPACE_MEMBER`, `OWNER_CANNOT_LEAVE`, `NOT_SPACE_MEMBER`(주인 넘기기·담당자 대상), `SUBTASK_NOT_FOUND`, `EPIC_NOT_FOUND`, `DUPLICATE_EPIC_NAME`, `EPIC_NOT_EMPTY`. 제거: `INVALID_TEAM`, `SAME_TEAM`, `DUPLICATE_EMPLOYEE_NO`, `REQUEST_*`, `LAST_ADMIN`, `HISTORY_NOT_FOUND`, `INVALID_PROGRESS_STATUS`, `TASK_NOT_DELETABLE`. 메시지 변경: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `REASON_REQUIRED`, `MEMBER_NOT_FOUND`(초대용 문구) |
+| `ErrorCode` | 추가: `SPACE_NOT_FOUND`, `ALREADY_SPACE_MEMBER`, `OWNER_CANNOT_LEAVE`, `NOT_SPACE_MEMBER`(주인 넘기기·담당자 대상), `SUBTASK_NOT_FOUND`, `EPIC_NOT_FOUND`, `DUPLICATE_EPIC_NAME`, `EPIC_NOT_EMPTY`, `TASK_CONFLICT`(409). 제거: `INVALID_TEAM`, `SAME_TEAM`, `DUPLICATE_EMPLOYEE_NO`, `REQUEST_*`, `LAST_ADMIN`, `HISTORY_NOT_FOUND`, `INVALID_PROGRESS_STATUS`, `TASK_NOT_DELETABLE`. 메시지 변경: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `REASON_REQUIRED`, `MEMBER_NOT_FOUND`(초대용 문구) |
 | `SignupRequest`, `LoginRequest`, `UpdateProfileRequest` | 6.1 본문대로 |
 | `TaskCreateRequest`, `TaskUpdateRequest`, `TaskSearchCondition` | `epicId`·`assigneeId`·`subtasks` 추가, `progress` 제거, `mine`·`epicId` 추가 |
 | `TaskDetailResponse`, `TaskListResponse`, `MemberResponse` | 6.3, 6.1대로 |
@@ -825,143 +827,173 @@ public class SpaceAccess {
 - 업무 API는 업무의 `space.id`로 `requireMember`를 부른다.
 - 작성자가 나갔는지("(나감)")는 `space_members`에 그 회원이 있는지로 판단한다. 목록·보드는 한 번에 멤버 id 목록을 조회해 비교한다(N+1 방지).
 
-### 9.3 DB 변경 (코드 배포 직전, 백업 후 실행)
+### 9.3 DB 변경 (코드 배포 직전, 백업 후 직접 실행)
+운영 DB의 `SHOW CREATE TABLE`(`members`, `tasks`, `task_histories`, `requests`, 2026-11-28 받음)을 기준으로 썼다. 새 테이블도 기존 규칙(칼럼 `COMMENT`, `datetime` + `DEFAULT CURRENT_TIMESTAMP`, 이름 `uk_`·`fk_`·`idx_`, `utf8mb4_0900_ai_ci`)을 따른다.
+
+> **주의 — `tasks.updated_at`는 `ON UPDATE CURRENT_TIMESTAMP`다.** `UPDATE tasks ...`를 그냥 실행하면 모든 업무의 수정일이 이전한 시각으로 바뀌어 목록 정렬·보드 완료 칸(14일)·요약 숫자가 틀어진다. 아래 `UPDATE tasks`는 모두 `updated_at = updated_at`을 함께 넣어 수정일을 지킨다. (`ALTER TABLE`은 수정일을 바꾸지 않는다.)
+
 ```sql
--- 0. 확인: 대소문자만 다른 이메일 (결과가 있으면 먼저 정리)
-SELECT LOWER(TRIM(email)), COUNT(*) FROM members GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1;
+-- 0. 확인
+-- 이메일 중복은 uk_members_email(utf8mb4_0900_ai_ci, 대소문자 무시)이 이미 막고 있다. 앞뒤 공백만 확인
+SELECT id, email FROM members WHERE email <> TRIM(email);
 
--- 1. 스페이스
-CREATE TABLE spaces (
-    id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    name        VARCHAR(100) NOT NULL,
-    owner_id    BIGINT       NOT NULL,
-    created_at  DATETIME(6)  NOT NULL,
-    deleted_at  DATETIME(6)  NULL,
-    legacy_team VARCHAR(50)  NULL,  -- 이전 작업용, 5번에서 삭제
-    CONSTRAINT fk_spaces_owner FOREIGN KEY (owner_id) REFERENCES members (id)
-);
-CREATE TABLE space_members (
-    id        BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    space_id  BIGINT      NOT NULL,
-    member_id BIGINT      NOT NULL,
-    joined_at DATETIME(6) NOT NULL,
-    CONSTRAINT uk_space_members UNIQUE (space_id, member_id),
-    CONSTRAINT fk_space_members_space  FOREIGN KEY (space_id)  REFERENCES spaces (id),
-    CONSTRAINT fk_space_members_member FOREIGN KEY (member_id) REFERENCES members (id),
-    INDEX idx_space_members_member (member_id)
-);
+-- 1. 요청 기능 제거 (task_histories를 참조하므로 가장 먼저)
+DROP TABLE `requests`;
 
--- 2. 기존 팀 → 스페이스 (회원이나 업무가 있는 팀마다 1개. 주인은 그 팀에서 가장 먼저 가입한 회원,
---    현재 회원이 없는 팀은 그 팀 업무를 가장 먼저 쓴 사람)
-INSERT INTO spaces (name, owner_id, created_at, legacy_team)
+-- 2. 소프트 삭제된 업무를 영구 삭제 (이후 단계에서 다룰 필요가 없도록 먼저)
+DELETE h FROM task_histories h JOIN tasks k ON k.id = h.task_id WHERE k.deleted_at IS NOT NULL;
+DELETE FROM tasks WHERE deleted_at IS NOT NULL;
+-- 남은 DELETE 히스토리가 없는지 확인 (0이어야 6번의 ENUM 변경이 된다)
+SELECT COUNT(*) FROM task_histories WHERE action = 'DELETE';
+
+-- 3. 스페이스, 스페이스 멤버
+CREATE TABLE `spaces` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '스페이스 번호',
+  `name` varchar(100) NOT NULL COMMENT '스페이스 이름',
+  `owner_id` bigint NOT NULL COMMENT '주인 (만든 사람, 넘길 수 있음)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '만든 날',
+  `legacy_team` varchar(50) DEFAULT NULL COMMENT '이전 작업용 (10번에서 삭제)',
+  PRIMARY KEY (`id`),
+  KEY `fk_spaces_owner` (`owner_id`),
+  CONSTRAINT `fk_spaces_owner` FOREIGN KEY (`owner_id`) REFERENCES `members` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='스페이스';
+
+CREATE TABLE `space_members` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '번호',
+  `space_id` bigint NOT NULL COMMENT '스페이스',
+  `member_id` bigint NOT NULL COMMENT '회원',
+  `joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '들어온 날',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_space_members` (`space_id`,`member_id`),
+  KEY `fk_space_members_member` (`member_id`),
+  CONSTRAINT `fk_space_members_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`),
+  CONSTRAINT `fk_space_members_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='스페이스 멤버';
+
+-- 팀마다 스페이스 1개. 주인 = 그 팀에서 가장 먼저 가입한 회원, 현재 회원이 없는 팀은 그 팀 업무를 가장 먼저 쓴 사람 (D1)
+INSERT INTO spaces (name, owner_id, legacy_team)
 SELECT CASE t.team WHEN 'ECM1' THEN 'ECM1팀' WHEN 'ECM2' THEN 'ECM2팀' WHEN 'DB1' THEN 'DB1팀'
                    WHEN 'DB2' THEN 'DB2팀' WHEN 'EDM' THEN 'EDM팀' WHEN 'PPR' THEN 'PPR팀'
-                   WHEN 'BD1' THEN '기술2본부 BD1팀' WHEN 'BD2' THEN '기술2본부 BD2팀' END,
-       COALESCE((SELECT MIN(m.id) FROM members m WHERE m.team = t.team),
+                   WHEN 'BD1' THEN '기술2본부 BD1팀' WHEN 'BD2' THEN '기술2본부 BD2팀' ELSE t.team END,
+       COALESCE((SELECT m.id FROM members m WHERE m.team = t.team ORDER BY m.created_at, m.id LIMIT 1),
                 (SELECT MIN(k.writer_id) FROM tasks k WHERE k.team = t.team)),
-       NOW(6), t.team
+       t.team
 FROM (SELECT team FROM members UNION SELECT team FROM tasks) t;
 
--- 멤버 = 지금 그 팀 회원 + 그 팀 업무를 쓴 적 있는 회원 (팀을 옮긴 사람도 자기 업무를 다시 볼 수 있게)
-INSERT INTO space_members (space_id, member_id, joined_at)
-SELECT s.id, x.member_id, NOW(6)
+-- 멤버 = 지금 그 팀 회원 + 그 팀 업무를 쓴 적 있는 회원 (UNION이 중복을 없앰)
+INSERT INTO space_members (space_id, member_id)
+SELECT s.id, x.member_id
 FROM spaces s
 JOIN (SELECT team, id AS member_id FROM members
       UNION SELECT team, writer_id FROM tasks) x ON x.team = s.legacy_team;
 
--- 3. 업무를 스페이스로
-ALTER TABLE tasks ADD COLUMN space_id BIGINT NULL;
-UPDATE tasks k JOIN spaces s ON s.legacy_team = k.team SET k.space_id = s.id;
-ALTER TABLE tasks MODIFY space_id BIGINT NOT NULL,
-    ADD CONSTRAINT fk_tasks_space FOREIGN KEY (space_id) REFERENCES spaces (id),
-    DROP COLUMN team;
+-- 4. 에픽 (스페이스마다 "기존 업무")
+CREATE TABLE `epics` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '에픽 번호',
+  `space_id` bigint NOT NULL COMMENT '스페이스',
+  `name` varchar(100) NOT NULL COMMENT '에픽 이름 (스페이스 안에서 중복 불가)',
+  `description` varchar(1000) DEFAULT NULL COMMENT '설명',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '만든 날',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_epics_space_name` (`space_id`,`name`),
+  CONSTRAINT `fk_epics_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='에픽';
 
--- 4. 상태 3개로: 보류 → 진행중, 취소 → 완료 (status가 MySQL ENUM이라고 보고 작성)
-UPDATE tasks SET status = 'IN_PROGRESS' WHERE status = 'ON_HOLD';
-UPDATE tasks SET status = 'DONE' WHERE status = 'CANCELED';
-ALTER TABLE tasks MODIFY status ENUM('WAITING','IN_PROGRESS','DONE') NOT NULL;
+INSERT INTO epics (space_id, name) SELECT id, '기존 업무' FROM spaces;
 
--- 진행도 NULL 허용 + 정리 (완료는 100, 나머지는 없음)
-ALTER TABLE tasks MODIFY progress TINYINT NULL;
-UPDATE tasks SET progress = CASE WHEN status = 'DONE' THEN 100 ELSE NULL END;
+-- 5. 업무
+ALTER TABLE `tasks`
+  ADD COLUMN `space_id` bigint DEFAULT NULL COMMENT '스페이스' AFTER `writer_id`,
+  ADD COLUMN `epic_id` bigint DEFAULT NULL COMMENT '에픽' AFTER `space_id`,
+  ADD COLUMN `assignee_id` bigint DEFAULT NULL COMMENT '담당자' AFTER `epic_id`,
+  ADD COLUMN `version` int NOT NULL DEFAULT '0' COMMENT '동시 수정 확인용 버전',
+  MODIFY `progress` tinyint DEFAULT NULL COMMENT '진행도 (0~100, 하위 작업이 없고 완료가 아니면 NULL)';
 
--- 이미 소프트 삭제된 업무는 영구 삭제 (히스토리 먼저. requests는 5번에서 지우므로 그 뒤에 실행해도 됨)
-DELETE FROM requests WHERE history_id IN
-    (SELECT h.id FROM task_histories h JOIN tasks k ON k.id = h.task_id WHERE k.deleted_at IS NOT NULL);
-DELETE h FROM task_histories h JOIN tasks k ON k.id = h.task_id WHERE k.deleted_at IS NOT NULL;
-DELETE FROM tasks WHERE deleted_at IS NOT NULL;
-ALTER TABLE tasks DROP COLUMN deleted_at;
--- task_histories.action이 ENUM이면 DELETE 값 제거
--- ALTER TABLE task_histories MODIFY action ENUM('CREATE','UPDATE') NOT NULL;
+UPDATE tasks k JOIN spaces s ON s.legacy_team = k.team
+   SET k.space_id = s.id, k.updated_at = k.updated_at;
+UPDATE tasks k JOIN epics e ON e.space_id = k.space_id
+   SET k.epic_id = e.id, k.updated_at = k.updated_at;
+UPDATE tasks SET assignee_id = writer_id, updated_at = updated_at;
+-- 상태 3개로: 보류 → 진행중, 취소 → 완료
+UPDATE tasks SET status = 'IN_PROGRESS', updated_at = updated_at WHERE status = 'ON_HOLD';
+UPDATE tasks SET status = 'DONE', updated_at = updated_at WHERE status = 'CANCELED';
+-- 진행도: 완료는 100, 나머지는 없음
+UPDATE tasks SET progress = CASE WHEN status = 'DONE' THEN 100 ELSE NULL END, updated_at = updated_at;
 
--- 5. 정리: 요청 테이블(히스토리를 참조하므로 먼저), 회원 칼럼, 이전 작업용 칼럼
-DROP TABLE requests;
+ALTER TABLE `tasks`
+  MODIFY `writer_id` bigint NOT NULL COMMENT '작성자 (바뀌지 않음)',
+  MODIFY `space_id` bigint NOT NULL COMMENT '스페이스',
+  MODIFY `epic_id` bigint NOT NULL COMMENT '에픽',
+  MODIFY `assignee_id` bigint NOT NULL COMMENT '담당자',
+  MODIFY `status` enum('WAITING','IN_PROGRESS','DONE') NOT NULL DEFAULT 'WAITING' COMMENT '진행상태',
+  DROP INDEX `idx_tasks_team_updated_at`,
+  DROP COLUMN `team`,
+  DROP COLUMN `deleted_at`,
+  ADD KEY `idx_tasks_space_updated_at` (`space_id`,`updated_at`),
+  ADD KEY `fk_tasks_epic` (`epic_id`),
+  ADD KEY `fk_tasks_assignee` (`assignee_id`),
+  ADD CONSTRAINT `fk_tasks_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`),
+  ADD CONSTRAINT `fk_tasks_epic` FOREIGN KEY (`epic_id`) REFERENCES `epics` (`id`),
+  ADD CONSTRAINT `fk_tasks_assignee` FOREIGN KEY (`assignee_id`) REFERENCES `members` (`id`);
+-- chk_tasks_progress(0~100)는 그대로 둔다. NULL은 CHECK를 통과한다.
+
+-- 6. 히스토리
+ALTER TABLE `task_histories`
+  MODIFY `action` enum('CREATE','UPDATE') NOT NULL COMMENT '동작 (등록/수정)',
+  MODIFY `field` enum('TITLE','CONTENT','IMPORTANCE','DUE_DATE','PROGRESS','STATUS',
+                      'EPIC','ASSIGNEE','SUBTASK_ADD','SUBTASK_DONE','SUBTASK_UNDONE','SUBTASK_DELETE','SUBTASK_ASSIGNEE')
+          DEFAULT NULL COMMENT '변경 항목 (UPDATE일 때만)',
+  MODIFY `reason` varchar(500) DEFAULT NULL COMMENT '변경 사유 (마감일 변경 시 필수)',
+  MODIFY `is_hidden` enum('Y','N') NOT NULL DEFAULT 'N' COMMENT '숨김 여부 (기존 히스토리 삭제 승인분만 Y)',
+  ADD KEY `idx_task_histories_created_at` (`created_at`);
+
+-- 7. 하위 작업
+CREATE TABLE `subtasks` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '하위 작업 번호',
+  `task_id` bigint NOT NULL COMMENT '업무',
+  `assignee_id` bigint NOT NULL COMMENT '담당자',
+  `title` varchar(200) NOT NULL COMMENT '제목',
+  `is_done` enum('Y','N') NOT NULL DEFAULT 'N' COMMENT '완료 여부',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일',
+  PRIMARY KEY (`id`),
+  KEY `idx_subtasks_task_id` (`task_id`),
+  KEY `fk_subtasks_assignee` (`assignee_id`),
+  CONSTRAINT `fk_subtasks_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
+  CONSTRAINT `fk_subtasks_assignee` FOREIGN KEY (`assignee_id`) REFERENCES `members` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='하위 작업';
+
+-- 8. 삭제 기록 (지운 대상과는 FK로 묶지 않는다)
+CREATE TABLE `deletion_logs` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '삭제 기록 번호',
+  `space_id` bigint NOT NULL COMMENT '스페이스',
+  `target_type` enum('TASK','EPIC') NOT NULL COMMENT '지운 대상 종류',
+  `title` varchar(200) NOT NULL COMMENT '지운 업무 제목 또는 에픽 이름',
+  `epic_name` varchar(100) DEFAULT NULL COMMENT '업무가 속했던 에픽 (업무일 때만)',
+  `deleted_by` bigint NOT NULL COMMENT '지운 사람',
+  `deleted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '지운 시각',
+  PRIMARY KEY (`id`),
+  KEY `idx_deletion_logs_space_deleted_at` (`space_id`,`deleted_at`),
+  KEY `fk_deletion_logs_deleted_by` (`deleted_by`),
+  CONSTRAINT `fk_deletion_logs_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`),
+  CONSTRAINT `fk_deletion_logs_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `members` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='업무·에픽 삭제 기록';
+
+-- 9. 회원: 사원번호·팀·관리자 제거, 이메일 정리
 UPDATE members SET email = LOWER(TRIM(email));
-ALTER TABLE members DROP COLUMN employee_no, DROP COLUMN team, DROP COLUMN is_admin;
-ALTER TABLE spaces DROP COLUMN legacy_team;
+ALTER TABLE `members`
+  DROP INDEX `uk_members_employee_no`,
+  DROP COLUMN `employee_no`,
+  DROP COLUMN `team`,
+  DROP COLUMN `is_admin`,
+  MODIFY `email` varchar(255) NOT NULL COMMENT '이메일 (로그인 아이디, 소문자로 저장)';
 
--- 6. 에픽 (스페이스마다 "기존 업무" 에픽을 만들고 기존 업무를 모두 넣는다)
-CREATE TABLE epics (
-    id          BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    space_id    BIGINT        NOT NULL,
-    name        VARCHAR(100)  NOT NULL,
-    description VARCHAR(1000) NULL,
-    created_at  DATETIME(6)   NOT NULL,
-    CONSTRAINT uk_epics_space_name UNIQUE (space_id, name),
-    CONSTRAINT fk_epics_space FOREIGN KEY (space_id) REFERENCES spaces (id)
-);
-INSERT INTO epics (space_id, name, created_at) SELECT id, '기존 업무', NOW(6) FROM spaces;
-ALTER TABLE tasks ADD COLUMN epic_id BIGINT NULL;
-UPDATE tasks k JOIN epics e ON e.space_id = k.space_id SET k.epic_id = e.id;
-ALTER TABLE tasks MODIFY epic_id BIGINT NOT NULL,
-    ADD CONSTRAINT fk_tasks_epic FOREIGN KEY (epic_id) REFERENCES epics (id);
-
--- 7. 업무 담당자 (기존 업무는 작성자를 담당자로)
-ALTER TABLE tasks ADD COLUMN assignee_id BIGINT NULL;
-UPDATE tasks SET assignee_id = writer_id;
-ALTER TABLE tasks MODIFY assignee_id BIGINT NOT NULL,
-    ADD CONSTRAINT fk_tasks_assignee FOREIGN KEY (assignee_id) REFERENCES members (id);
-
--- 8. 하위 작업 (담당자 필수)
-CREATE TABLE subtasks (
-    id          BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    task_id     BIGINT        NOT NULL,
-    assignee_id BIGINT        NOT NULL,
-    title       VARCHAR(200)  NOT NULL,
-    is_done     ENUM('Y','N') NOT NULL DEFAULT 'N',
-    created_at  DATETIME(6)   NOT NULL,
-    CONSTRAINT fk_subtasks_task     FOREIGN KEY (task_id)     REFERENCES tasks (id),
-    CONSTRAINT fk_subtasks_assignee FOREIGN KEY (assignee_id) REFERENCES members (id),
-    INDEX idx_subtasks_task (task_id),
-    INDEX idx_subtasks_assignee (assignee_id)
-);
-
--- 9. 삭제 기록 (업무·에픽을 지운 사람과 시각. 지운 대상과 FK로 묶지 않는다)
-CREATE TABLE deletion_logs (
-    id          BIGINT              NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    space_id    BIGINT              NOT NULL,
-    target_type ENUM('TASK','EPIC') NOT NULL,
-    title       VARCHAR(200)        NOT NULL,
-    epic_name   VARCHAR(100)        NULL,
-    deleted_by  BIGINT              NOT NULL,
-    deleted_at  DATETIME(6)         NOT NULL,
-    CONSTRAINT fk_deletion_logs_space  FOREIGN KEY (space_id)   REFERENCES spaces (id),
-    CONSTRAINT fk_deletion_logs_member FOREIGN KEY (deleted_by) REFERENCES members (id),
-    INDEX idx_deletion_logs_space_time (space_id, deleted_at)
-);
-
--- 10. task_histories.field가 MySQL ENUM이면 새 값 추가 (VARCHAR면 생략)
--- ALTER TABLE task_histories MODIFY field ENUM('TITLE','CONTENT','IMPORTANCE','DUE_DATE','PROGRESS','STATUS',
---     'EPIC','ASSIGNEE','SUBTASK_ADD','SUBTASK_DONE','SUBTASK_UNDONE','SUBTASK_DELETE','SUBTASK_ASSIGNEE');
-
--- 11. 조회 성능
-CREATE INDEX idx_tasks_space_status ON tasks (space_id, status);
-CREATE INDEX idx_tasks_assignee ON tasks (assignee_id);
-CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
+-- 10. 이전 작업용 칼럼 정리
+ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 ```
-- 저장소에 DDL 파일이 없어서 칼럼 타입·제약 이름(`created_at` 정밀도, `field` 타입, 사원번호 유니크 키 이름 등)은 운영 DB의 `SHOW CREATE TABLE`을 보고 맞춘다.
+- 실행 전 전체 백업을 받는다. 2번의 영구 삭제는 되돌릴 수 없으므로 백업이 기존 소프트 삭제 업무의 유일한 사본이다. 백업 보관 기간을 정해 둔다.
+- 운영 DB에 바로 하지 말고, 운영 DB를 복사한 테스트 DB에서 이 SQL과 새 코드를 먼저 돌려 본다.
 - 하위 작업 삭제는 실제 삭제로 하고, 기록은 히스토리 `SUBTASK_DELETE`에 제목으로 남긴다.
-- 업무 영구 삭제는 되돌릴 수 없으므로, 이전 전 백업이 기존 소프트 삭제 업무의 유일한 사본이 된다. 백업 보관 기간을 정해 둔다.
+- 서버 시간대는 한국 시간(Asia/Seoul)이다. 주간보고·요약의 날짜 계산은 서버 시간 기준이다.
 
 ### 9.4 단계별 작업 (커밋 단위)
 | 단계 | 커밋 | 완료 기준 |
@@ -981,7 +1013,7 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | 11 | (Could) 스페이스 삭제, 기간 선택, WIP 제한, 저장 | 각 C 항목 |
 | 12 | 11장 시나리오로 수동 확인 | 전 항목 통과 |
 
-> 1~5단계는 DB 이전(9.3의 1~5)과 함께 **한 번에 배포**한다. 중간 상태(팀과 스페이스가 섞인 상태)로는 서버가 `validate`를 통과하지 못한다.
+> 1~7단계는 DB 이전(9.3 전체)과 함께 **한 번에 배포**한다. 중간 상태(팀과 스페이스가 섞인 상태)로는 서버가 `validate`를 통과하지 못한다.
 
 ---
 
@@ -1009,25 +1041,33 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | 진행하다 접는 업무 | 완료로 처리. 미완료 하위 작업이 있어도 확인 후 완료 가능 |
 | 업무 삭제 | 멤버 누구나 상태 상관없이 삭제. 업무·하위 작업·히스토리 영구 삭제, 삭제 전 경고 확인창, 삭제 기록(`deletion_logs`)과 서버 로그에 기록 |
 
-### 10.2 남은 결정 (제안값으로 작성함)
-| # | 질문 | 제안(기본값) |
+### 10.2 확정 (2026-11-28 추가)
+| 내용 | 결정 |
+|---|---|
+| 기존 팀 데이터 이전 | 팀마다 스페이스 1개, 주인 = 그 팀에서 가장 먼저 가입한 회원, 멤버 = 현재 팀원 + 그 팀 업무를 쓴 회원 |
+| 내보낸 사람의 업무 | 스페이스에 남고 "(나감)" 표시, 남은 멤버가 이어서 수정 |
+| 초대 | 수락 절차 없음 (바로 멤버) |
+| 회원 탈퇴 | 보류 (1차 없음) |
+| 주인 퇴사·비밀번호 분실 | 1차는 DB에서 직접 처리 |
+| 동시 수정 | 버전 번호로 막음 (FR-TSK-16) |
+| 스페이스 삭제 | 영구 삭제 + 이름 입력 확인 (FR-SPC-13) |
+| 보드 완료 칸 | 최근 14일 |
+| 하위 작업이 모두 끝나면 | 업무 자동 완료 |
+| 미완료 하위 작업이 남았는데 완료로 바꾸면 | 확인 후 완료 |
+| 테스트 코드 | 쓰지 않는다. 11장 수동 시나리오로 확인 |
+| 서버 시간대 | 한국 시간 (Asia/Seoul) |
+| DB 이전 | 9.3 SQL을 직접 실행 |
+
+### 10.3 제안값으로 진행 (바꿀 때만 알려 주세요)
+| # | 내용 | 제안값 |
 |---|---|---|
-| D1 | 기존 팀 데이터 이전 | 팀마다 스페이스 1개, 주인 = 그 팀에서 가장 먼저 가입한 회원, 멤버 = 현재 팀원 + 그 팀 업무를 쓴 회원 (9.3) |
-| D2 | 내보낸 사람의 업무 | 스페이스에 남고 "(나감)" 표시, 남은 멤버가 수정 |
-| D3 | 초대할 때 수락 절차 | 없음 (바로 멤버) |
-| D4 | 주인이 퇴사·연락 두절이면 | 관리자가 없으므로 DB에서 직접 `spaces.owner_id`를 바꾼다(운영 절차로 문서화) |
-| D5 | 비밀번호를 잊으면 | 복구 수단 없음. DB에서 직접 초기화(운영 절차로 문서화). 필요하면 나중에 메일 발송 도입 |
-| D6 | 완료 칸 보관 기간 | 14일 |
 | D7 | 최근 완료 집계에서 숨김 히스토리 | 세지 않음 |
 | D8 | 팀 업무량 기준 | 미완료만 (상태 개요는 전체) |
-| D9 | 하위 작업이 모두 끝나면 | 상위 업무 자동 완료 |
-| D10 | 미완료 하위 작업이 남았는데 완료로 바꾸면 | 확인 후 완료 (FR-SUB-11) |
 | D12 | 하위 작업 삭제 | 실제 삭제 + 히스토리 기록 |
-| D13 | 스페이스당 업무가 아주 많을 때 보드 상한 | 1차는 없음. 칸당 100건 넘으면 "더 보기" 검토 |
-| D14 | 테스트 코드 도입 | 이번에는 안 함. 11장 수동 시나리오 |
+| D13 | 스페이스당 업무가 아주 많을 때 보드 상한 | 1차는 없음 |
 | D19 | 업무가 있는 에픽 삭제 | 막음 (업무를 옮긴 뒤 삭제) |
-| D20 | 새 스페이스의 기본 에픽 | "기본" 에픽 자동 생성 (FR-EPC-08) |
-| D21 | 에픽·담당자를 1차에 넣을지 | 넣음 (업무 구조를 나중에 또 바꾸지 않도록) |
+| D20 | 새 스페이스의 기본 에픽 | "기본" 에픽 자동 생성 |
+| D21 | 에픽·담당자 | 1차에 넣음 |
 
 ---
 
@@ -1116,4 +1156,10 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | T56 | [이전 주] 두 번 → [다음 주] | 해당 주 보고서, 이번 주에서 [다음 주] 비활성화 |
 | T57 | 이번 주 완료 업무 0건 | "이번 주에 완료한 업무가 없습니다." |
 | T48 | 제목에 `<script>`가 들어간 업무 | 모든 화면에서 글자로만 표시 |
-| T49 | 내 업무 화면 | 여러 스페이스에서 내가 쓴 업무가 스페이스 이름과 함께 보임 |
+| T49 | 내 업무 화면 | 여러 스페이스에서 내가 담당자인 업무(하위 작업 담당 포함)가 스페이스 이름과 함께 보임 |
+| T80 | A와 B가 같은 업무 수정 화면을 연 뒤 A 저장, 이어서 B 저장 | A는 성공, B는 `TASK_CONFLICT` 메시지 후 최신 내용으로 다시 불러옴 |
+| T81 | B가 오래된 보드 화면에서 카드 이동 (A가 그 사이 수정) | `TASK_CONFLICT`, 카드 원래 칸으로, 보드 다시 불러옴 |
+| T82 | 주인이 스페이스 삭제, 이름을 다르게 입력 | [삭제] 비활성화 |
+| T83 | 주인이 스페이스 삭제, 이름 맞게 입력 | 에픽·업무·하위 작업·히스토리·삭제 기록·멤버 모두 DB에서 사라짐, 모든 멤버 목록에서 사라짐, 서버 로그 1줄 |
+| T84 | 멤버(주인 아님)가 스페이스 삭제 API 호출 | 403 |
+| T85 | 9.3 이전 후 기존 업무의 수정일 | 이전 전과 같음 (`updated_at`이 바뀌지 않음) |
