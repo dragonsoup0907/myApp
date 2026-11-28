@@ -235,12 +235,14 @@ const Weekly = {
         document.getElementById('weeklyText').value = lines.join('\n');
     },
 
-    // "1. 제목" + "   - 하위1, 하위2" (완료한 하위 작업이 있을 때만)
+    // "1. 제목" 아래에 완료한 하위 작업을 한 줄에 하나씩 "   - 하위 작업"
     appendItems(lines, items, includeSubtasks) {
         items.forEach((item, i) => {
             lines.push(`${i + 1}. ${item.title}`);
-            if (includeSubtasks && item.doneSubtasks.length > 0) {
-                lines.push(`   - ${item.doneSubtasks.join(', ')}`);
+            if (includeSubtasks) {
+                for (const subtask of item.doneSubtasks) {
+                    lines.push(`   - ${subtask}`);
+                }
             }
         });
     },
