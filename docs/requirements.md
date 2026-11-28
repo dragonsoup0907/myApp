@@ -33,7 +33,7 @@
 
 ### 1.3 반드시 지킬 원칙
 1. **기술 스택은 바꾸지 않는다.** 새 라이브러리를 추가하지 않는다(차트·드래그·메일 라이브러리 포함).
-2. **DB 변경은 9.3에 적은 것만 한다.** `hbm2ddl.auto=validate`이므로 운영 DDL·데이터 이전 SQL을 코드 배포 직전에 실행한다.
+2. **DB는 새로 만든다.** 기존 테이블과 데이터는 모두 지우고 `docs/schema.sql`로 다시 만든다(데이터 이전 없음). `hbm2ddl.auto=validate`이므로 엔티티와 `docs/schema.sql`이 맞아야 한다.
 3. **업무 변경 규칙은 `Task` 엔티티에만 둔다.** 보드에서 상태를 바꿔도 `PATCH /api/tasks/{id}`를 호출하고, 하위 작업이 바뀌어도 진행도·상태 계산은 `Task` 메서드가 한다. 히스토리는 같은 트랜잭션에서 남긴다.
 4. **스페이스 권한 검사는 한 곳에 모은다.** "멤버인가", "주인인가"를 서비스마다 따로 쓰지 않는다(9.2).
 
@@ -77,7 +77,7 @@ webapp
 |---|---|---|
 | 의존성 주입 | `@RequiredArgsConstructor` + `private final` 필드 | `TaskService` |
 | 엔티티 | `@Getter`, `@NoArgsConstructor(access = PROTECTED)`, setter 없음, 업무 규칙은 엔티티 메서드, 연관관계는 `ManyToOne(LAZY)` 한쪽만 | `Task.update()`, `TaskHistory` |
-| Y/N 칼럼 | `@Convert(converter = YesNoConverter.class)` + `ENUM('Y','N')` | `TaskHistory.hidden` |
+| Y/N 칼럼 | `@Convert(converter = YesNoConverter.class)` + `ENUM('Y','N')` | `TaskHistory.hidden`(지금 코드), 새 `Subtask.done` |
 | DTO | `record`. 응답은 `static from(...)` / `of(...)`, 날짜는 `@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")`, 묶음은 안쪽 record | `TaskDetailResponse` |
 | 조회 쿼리 | `@Query` JPQL 텍스트 블록, 선택 조건은 `(:값 is null or ...)`, 함께 쓰는 연관은 `join fetch` | `TaskRepository.search` |
 | 반복 | 스트림보다 `for` + `new ArrayList<>()` | `TaskService.list` |
@@ -272,7 +272,7 @@ webapp
 | FR-TSK-11 | 업무 상태는 대기중·진행중·완료 3개다. 진행하다 접는 업무는 **완료**로 처리한다(별도 취소 상태 없음). | M |
 | FR-TSK-05 | 업무 목록에 [내 업무] 필터를 추가한다. **내 업무** = 내가 업무 담당자이거나, 내가 담당자인 하위 작업이 있는 업무. | S |
 | FR-TSK-06 | **내 업무** 화면(`/my-tasks`): 내가 멤버인 모든 스페이스의 내 업무(FR-TSK-05 기준)를 스페이스·에픽 이름과 함께 보여 준다. 하위 작업만 맡은 업무에는 "하위 작업 담당" 표시. 완료는 기본으로 숨기고 체크하면 보여 준다. | S |
-| FR-TSK-07 | 히스토리 삭제 요청 버튼을 없앤다. 이미 숨김 처리된 히스토리는 계속 숨긴다. | M |
+| FR-TSK-07 | 히스토리 삭제 요청 버튼과 히스토리 숨김 기능을 없앤다(`is_hidden` 칼럼 없음). | M |
 
 ### 5.3-1 에픽
 
@@ -391,7 +391,7 @@ webapp
 | FR-SUM-02 | 맨 위 카드 4개: 아이콘 + "N개 완료함" / "N개 업데이트함" / "N개 만듦" / "N개 마감 예정", 아래에 "지난 7일"(마감 예정은 "다음 7일 이내"). 누르면 조건에 맞는 업무 목록으로 이동(C). | M |
 | FR-SUM-03 | 상태 개요: "업무의 상태 스냅샷을 확인하세요." + [모든 업무 보기](업무 목록 링크). 도넛(CSS `conic-gradient`) 가운데에 "N 총 업무 수", 오른쪽 범례에 상태별 색과 건수(대기중·진행중·완료). | M |
 | FR-SUM-05 | 팀 업무량: "팀원별 업무 분배를 봅니다." **업무 담당자**(아이콘 + 이름)별 비율 막대(막대 안에 %), 많은 순. 미완료 업무 기준. 나간 사람은 "(나감)". (담당자가 필수라 Jira의 "할당되지 않음" 줄은 없음) | M |
-| FR-SUM-06 | 최근 활동: "스페이스에서 일어나는 최신 정보를 파악하세요." 날짜별 묶음 머리(오늘 / 어제 / `11월 25일`). 한 줄은 "**홍길동**님이 [업무 제목]의 진행상태를 진행중 → 완료로 바꿨습니다" + 업무 링크 칩 + 현재 상태 배지 + 상대 시간("12분 전", "3시간 전", 하루 넘으면 `11-25 14:20`). 숨김 히스토리 제외. 업무 내용 변경은 "업무 내용을 수정했습니다"만. 삭제 기록(업무·에픽)도 시간순으로 섞어 보여 준다(링크 없음). | M |
+| FR-SUM-06 | 최근 활동: "스페이스에서 일어나는 최신 정보를 파악하세요." 날짜별 묶음 머리(오늘 / 어제 / `11월 25일`). 한 줄은 "**홍길동**님이 [업무 제목]의 진행상태를 진행중 → 완료로 바꿨습니다" + 업무 링크 칩 + 현재 상태 배지 + 상대 시간("12분 전", "3시간 전", 하루 넘으면 `11-25 14:20`). 업무 내용 변경은 "업무 내용을 수정했습니다"만. 삭제 기록(업무·에픽)도 시간순으로 섞어 보여 준다(링크 없음). | M |
 | FR-SUM-07 | 최근 활동은 처음 20건을 보여 주고, 카드 안에서 스크롤해 끝에 닿으면 다음 20건을 더 불러온다. 오른쪽 위 펼치기 버튼으로 카드를 크게 볼 수 있다(C). | S |
 | FR-SUM-09 | 기간 선택 7 / 14 / 30일(기본 7). 맨 위 카드의 "지난 N일"·"다음 N일 이내" 문구도 같이 바뀐다. | C |
 | FR-SUM-10 | 업무가 없으면 카드마다 빈 화면(아이콘 + "업무가 없습니다.")을 보여 준다. 0으로 나누지 않는다. | M |
@@ -402,7 +402,7 @@ webapp
 |---|---|---|
 | FR-WR-01 | 주간보고 카드: "이번 주에 완료한 업무를 모아 보고서로 만듭니다." 카드에는 이번 주 기간(`11/23(월) ~ 11/29(일)`), 완료 업무 수, 완료 업무 제목 목록(최대 5건 + "외 N건"), [주간보고 작성] 버튼을 보여 준다. | M |
 | FR-WR-02 | **이번 주** = 월요일 00:00 ~ 일요일 23:59:59 (서버 시간대 기준). | M |
-| FR-WR-03 | **이번 주에 완료한 업무** = 내가 담당자인 업무 중, 지금 상태가 완료이고, 마지막으로 완료로 바뀐 시각(히스토리 `field = STATUS`, `afterValue = 'DONE'` 중 가장 최근, 숨김 제외)이 그 주 안에 있는 업무. 완료했다가 다시 진행중으로 돌린 업무는 빠진다. 하위 작업이 모두 끝나 자동 완료된 업무도 포함(히스토리가 남으므로). | M |
+| FR-WR-03 | **이번 주에 완료한 업무** = 내가 담당자인 업무 중, 지금 상태가 완료이고, 마지막으로 완료로 바뀐 시각(히스토리 `field = STATUS`, `afterValue = 'DONE'` 중 가장 최근)이 그 주 안에 있는 업무. 완료했다가 다시 진행중으로 돌린 업무는 빠진다. 하위 작업이 모두 끝나 자동 완료된 업무도 포함(히스토리가 남으므로). | M |
 | FR-WR-12 | **다른 사람 업무 안의 내 하위 작업**: 업무 담당자가 내가 아니어도, 내가 담당자인 하위 작업을 이번 주에 완료했으면(지금 완료 상태 + 마지막 `SUBTASK_DONE` 히스토리가 그 주 안) 그 업무와 **내가 완료한 그 하위 작업**을 보고서에 넣는다. 업무가 아직 완료가 아니어도 넣는다. | M |
 | FR-WR-04 | 범위 선택: [내 업무](기본, FR-WR-03 + FR-WR-12) / [스페이스 전체](담당자별로 묶고, 사람마다 같은 규칙 적용). | M |
 | FR-WR-05 | [주간보고 작성]을 누르면 보고서 창(`<dialog>`)을 띄우고, 아래 형식의 **글자(plain text)**를 편집 가능한 입력칸(`<textarea>`)에 채운다. 사용자가 고친 뒤 복사할 수 있다. | M |
@@ -435,7 +435,7 @@ webapp
 |---|---|
 | 생성 | `createdAt >= 지금 - 7일` |
 | 업데이트 | `updatedAt >= 지금 - 7일` (생성 포함) |
-| 완료 | 히스토리 `field = STATUS`, `afterValue = 'DONE'`, `createdAt >= 지금 - 7일`, 숨김 제외인 업무 수(중복 제거) |
+| 완료 | 히스토리 `field = STATUS`, `afterValue = 'DONE'`, `createdAt >= 지금 - 7일`인 업무 수(중복 제거) |
 | 마감 예정 | `오늘 <= dueDate <= 오늘 + 7일`, 완료 아님 |
 | 미완료 | 대기중·진행중 |
 
@@ -448,7 +448,8 @@ webapp
 | 요청 기능 전체 (관리자 권한 부여·해제, 팀 변경, 히스토리 삭제 / 목록·상세·승인·거절 화면) | 없앰 |
 | 계정 잠금 해제 화면 | 15분 자동 해제만 |
 | "마지막 관리자는 해제 불가" (`LAST_ADMIN`) | 없앰. 대신 "주인은 넘긴 뒤에만 나가기" |
-| 업무 상태 보류(`ON_HOLD`)·취소(`CANCELED`) | 없앰. 기존 보류는 진행중, 취소는 완료로 옮김 |
+| 업무 상태 보류(`ON_HOLD`)·취소(`CANCELED`) | 없앰 |
+| 히스토리 숨김 (`is_hidden`) | 없앰 |
 | 업무 소프트 삭제 (`deleted_at`, 히스토리 DELETE) | 영구 삭제로 바꿈 |
 
 ---
@@ -733,7 +734,7 @@ webapp
 | ID | 요구사항 |
 |---|---|
 | NFR-01 | 새 라이브러리(Maven 의존성, CDN 스크립트 포함)를 추가하지 않는다. |
-| NFR-02 | DB 변경은 9.3에 적은 것만 한다. DDL·데이터 이전을 코드 배포 직전에 실행하고, 실행 전 DB를 백업한다. |
+| NFR-02 | DB는 `docs/schema.sql` 하나로 정의한다. 엔티티를 바꾸면 `docs/schema.sql`도 같이 바꾼다. |
 | NFR-03 | 보드·요약 API는 스페이스당 업무 500건 기준 1초 안에 응답한다. N+1 조회를 만들지 않는다. |
 | NFR-04 | 화면에 넣는 모든 사용자 입력 값은 `esc()`로 처리한다. |
 | NFR-05 | 권한은 서버에서 검사한다. 화면에서 버튼을 숨기는 것은 표시용이다. |
@@ -784,12 +785,12 @@ webapp
 | `Member` | `employeeNo`, `team`, `admin` 필드와 `grantAdmin()`·`revokeAdmin()`·`changeTeam()` 제거. 생성자 `(password, name, email)` |
 | `Task` | `@Version private int version` 추가. `team` → `space`(`ManyToOne` LAZY, 변경 불가). `epic`·`assignee`(`ManyToOne` LAZY, 필수) 추가, `update()`에서 에픽·담당자 변경도 `FieldChange`로. `progress` → `Integer`(NULL 허용). `update()`에서 진행도 인자 제거·하위 작업 건수 받기. `recalculateProgress(int total, int done)` 추가(바뀐 항목을 `List<FieldChange>`로) |
 | `HistoryField` | `EPIC`, `ASSIGNEE`, `SUBTASK_ADD`, `SUBTASK_DONE`, `SUBTASK_UNDONE`, `SUBTASK_DELETE`, `SUBTASK_ASSIGNEE` 추가 |
-| `TaskHistory` | `hide()` 제거(숨김 칼럼·조회 조건은 유지) |
+| `TaskHistory` | `hidden` 필드와 `hide()` 제거 |
 | `MemberRepository` | `findByEmployeeNo`, `existsByEmployeeNo`, `countByAdmin` 제거, `findByEmail` 추가 |
 | `TaskRepository` | `search`의 팀 조건을 스페이스 조건으로, 작성자 조건 추가. 보드·요약·내 업무 쿼리 추가 |
-| `TaskHistoryRepository` | 최근 활동, 최근 완료 업무 수 추가 |
+| `TaskHistoryRepository` | `findVisibleByTaskId`의 숨김 조건 제거(`findByTaskId`), 최근 활동, 최근 완료 업무 수 추가 |
 | `TaskService` | 수정 요청의 `version`이 엔티티와 다르면 `TASK_CONFLICT`. 팀·관리자 검사를 `SpaceAccess`로 교체, 에픽·담당자 확인(같은 스페이스, 현재 멤버), 하위 작업 함께 등록. 삭제: 멤버 확인 → 삭제 기록 저장 → 하위 작업·히스토리·업무 순서로 영구 삭제 → 로그 한 줄 |
-| `TaskStatus` | `ON_HOLD`, `CANCELED` 제거. 단 `common.js`의 `LABELS.status`에는 보류·취소 이름을 남긴다(옛 히스토리 "진행중 → 보류" 표시용) |
+| `TaskStatus` | `ON_HOLD`, `CANCELED` 제거. `common.js`의 `LABELS.status`에서도 보류·취소 제거 |
 | `HistoryAction` | `DELETE` 제거 |
 | `TaskHistoryRepository`, `SubtaskRepository` | 업무별 일괄 삭제(`@Modifying @Query("delete from ... where task.id = :taskId")`) |
 | `AuthService`, `MemberService` | 이메일 로그인, 가입 간소화, 이메일 변경 시 비밀번호 확인, `unlock()` 제거 |
@@ -827,178 +828,19 @@ public class SpaceAccess {
 - 업무 API는 업무의 `space.id`로 `requireMember`를 부른다.
 - 작성자가 나갔는지("(나감)")는 `space_members`에 그 회원이 있는지로 판단한다. 목록·보드는 한 번에 멤버 id 목록을 조회해 비교한다(N+1 방지).
 
-### 9.3 DB 변경 (코드 배포 직전, 백업 후 직접 실행)
-운영 DB의 `SHOW CREATE TABLE`(`members`, `tasks`, `task_histories`, `requests`, 2026-11-28 받음)을 기준으로 썼다. 새 테이블도 기존 규칙(칼럼 `COMMENT`, `datetime` + `DEFAULT CURRENT_TIMESTAMP`, 이름 `uk_`·`fk_`·`idx_`, `utf8mb4_0900_ai_ci`)을 따른다.
-
-> **주의 — `tasks.updated_at`는 `ON UPDATE CURRENT_TIMESTAMP`다.** `UPDATE tasks ...`를 그냥 실행하면 모든 업무의 수정일이 이전한 시각으로 바뀌어 목록 정렬·보드 완료 칸(14일)·요약 숫자가 틀어진다. 아래 `UPDATE tasks`는 모두 `updated_at = updated_at`을 함께 넣어 수정일을 지킨다. (`ALTER TABLE`은 수정일을 바꾸지 않는다.)
-
-```sql
--- 0. 확인
--- 이메일 중복은 uk_members_email(utf8mb4_0900_ai_ci, 대소문자 무시)이 이미 막고 있다. 앞뒤 공백만 확인
-SELECT id, email FROM members WHERE email <> TRIM(email);
-
--- 1. 요청 기능 제거 (task_histories를 참조하므로 가장 먼저)
-DROP TABLE `requests`;
-
--- 2. 소프트 삭제된 업무를 영구 삭제 (이후 단계에서 다룰 필요가 없도록 먼저)
-DELETE h FROM task_histories h JOIN tasks k ON k.id = h.task_id WHERE k.deleted_at IS NOT NULL;
-DELETE FROM tasks WHERE deleted_at IS NOT NULL;
--- 남은 DELETE 히스토리가 없는지 확인 (0이어야 6번의 ENUM 변경이 된다)
-SELECT COUNT(*) FROM task_histories WHERE action = 'DELETE';
-
--- 3. 스페이스, 스페이스 멤버
-CREATE TABLE `spaces` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '스페이스 번호',
-  `name` varchar(100) NOT NULL COMMENT '스페이스 이름',
-  `owner_id` bigint NOT NULL COMMENT '주인 (만든 사람, 넘길 수 있음)',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '만든 날',
-  `legacy_team` varchar(50) DEFAULT NULL COMMENT '이전 작업용 (10번에서 삭제)',
-  PRIMARY KEY (`id`),
-  KEY `fk_spaces_owner` (`owner_id`),
-  CONSTRAINT `fk_spaces_owner` FOREIGN KEY (`owner_id`) REFERENCES `members` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='스페이스';
-
-CREATE TABLE `space_members` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '번호',
-  `space_id` bigint NOT NULL COMMENT '스페이스',
-  `member_id` bigint NOT NULL COMMENT '회원',
-  `joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '들어온 날',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_space_members` (`space_id`,`member_id`),
-  KEY `fk_space_members_member` (`member_id`),
-  CONSTRAINT `fk_space_members_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`),
-  CONSTRAINT `fk_space_members_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='스페이스 멤버';
-
--- 팀마다 스페이스 1개. 주인 = 그 팀에서 가장 먼저 가입한 회원, 현재 회원이 없는 팀은 그 팀 업무를 가장 먼저 쓴 사람 (D1)
-INSERT INTO spaces (name, owner_id, legacy_team)
-SELECT CASE t.team WHEN 'ECM1' THEN 'ECM1팀' WHEN 'ECM2' THEN 'ECM2팀' WHEN 'DB1' THEN 'DB1팀'
-                   WHEN 'DB2' THEN 'DB2팀' WHEN 'EDM' THEN 'EDM팀' WHEN 'PPR' THEN 'PPR팀'
-                   WHEN 'BD1' THEN '기술2본부 BD1팀' WHEN 'BD2' THEN '기술2본부 BD2팀' ELSE t.team END,
-       COALESCE((SELECT m.id FROM members m WHERE m.team = t.team ORDER BY m.created_at, m.id LIMIT 1),
-                (SELECT MIN(k.writer_id) FROM tasks k WHERE k.team = t.team)),
-       t.team
-FROM (SELECT team FROM members UNION SELECT team FROM tasks) t;
-
--- 멤버 = 지금 그 팀 회원 + 그 팀 업무를 쓴 적 있는 회원 (UNION이 중복을 없앰)
-INSERT INTO space_members (space_id, member_id)
-SELECT s.id, x.member_id
-FROM spaces s
-JOIN (SELECT team, id AS member_id FROM members
-      UNION SELECT team, writer_id FROM tasks) x ON x.team = s.legacy_team;
-
--- 4. 에픽 (스페이스마다 "기존 업무")
-CREATE TABLE `epics` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '에픽 번호',
-  `space_id` bigint NOT NULL COMMENT '스페이스',
-  `name` varchar(100) NOT NULL COMMENT '에픽 이름 (스페이스 안에서 중복 불가)',
-  `description` varchar(1000) DEFAULT NULL COMMENT '설명',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '만든 날',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_epics_space_name` (`space_id`,`name`),
-  CONSTRAINT `fk_epics_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='에픽';
-
-INSERT INTO epics (space_id, name) SELECT id, '기존 업무' FROM spaces;
-
--- 5. 업무
-ALTER TABLE `tasks`
-  ADD COLUMN `space_id` bigint DEFAULT NULL COMMENT '스페이스' AFTER `writer_id`,
-  ADD COLUMN `epic_id` bigint DEFAULT NULL COMMENT '에픽' AFTER `space_id`,
-  ADD COLUMN `assignee_id` bigint DEFAULT NULL COMMENT '담당자' AFTER `epic_id`,
-  ADD COLUMN `version` int NOT NULL DEFAULT '0' COMMENT '동시 수정 확인용 버전',
-  MODIFY `progress` tinyint DEFAULT NULL COMMENT '진행도 (0~100, 하위 작업이 없고 완료가 아니면 NULL)';
-
-UPDATE tasks k JOIN spaces s ON s.legacy_team = k.team
-   SET k.space_id = s.id, k.updated_at = k.updated_at;
-UPDATE tasks k JOIN epics e ON e.space_id = k.space_id
-   SET k.epic_id = e.id, k.updated_at = k.updated_at;
-UPDATE tasks SET assignee_id = writer_id, updated_at = updated_at;
--- 상태 3개로: 보류 → 진행중, 취소 → 완료
-UPDATE tasks SET status = 'IN_PROGRESS', updated_at = updated_at WHERE status = 'ON_HOLD';
-UPDATE tasks SET status = 'DONE', updated_at = updated_at WHERE status = 'CANCELED';
--- 진행도: 완료는 100, 나머지는 없음
-UPDATE tasks SET progress = CASE WHEN status = 'DONE' THEN 100 ELSE NULL END, updated_at = updated_at;
-
-ALTER TABLE `tasks`
-  MODIFY `writer_id` bigint NOT NULL COMMENT '작성자 (바뀌지 않음)',
-  MODIFY `space_id` bigint NOT NULL COMMENT '스페이스',
-  MODIFY `epic_id` bigint NOT NULL COMMENT '에픽',
-  MODIFY `assignee_id` bigint NOT NULL COMMENT '담당자',
-  MODIFY `status` enum('WAITING','IN_PROGRESS','DONE') NOT NULL DEFAULT 'WAITING' COMMENT '진행상태',
-  DROP INDEX `idx_tasks_team_updated_at`,
-  DROP COLUMN `team`,
-  DROP COLUMN `deleted_at`,
-  ADD KEY `idx_tasks_space_updated_at` (`space_id`,`updated_at`),
-  ADD KEY `fk_tasks_epic` (`epic_id`),
-  ADD KEY `fk_tasks_assignee` (`assignee_id`),
-  ADD CONSTRAINT `fk_tasks_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`),
-  ADD CONSTRAINT `fk_tasks_epic` FOREIGN KEY (`epic_id`) REFERENCES `epics` (`id`),
-  ADD CONSTRAINT `fk_tasks_assignee` FOREIGN KEY (`assignee_id`) REFERENCES `members` (`id`);
--- chk_tasks_progress(0~100)는 그대로 둔다. NULL은 CHECK를 통과한다.
-
--- 6. 히스토리
-ALTER TABLE `task_histories`
-  MODIFY `action` enum('CREATE','UPDATE') NOT NULL COMMENT '동작 (등록/수정)',
-  MODIFY `field` enum('TITLE','CONTENT','IMPORTANCE','DUE_DATE','PROGRESS','STATUS',
-                      'EPIC','ASSIGNEE','SUBTASK_ADD','SUBTASK_DONE','SUBTASK_UNDONE','SUBTASK_DELETE','SUBTASK_ASSIGNEE')
-          DEFAULT NULL COMMENT '변경 항목 (UPDATE일 때만)',
-  MODIFY `reason` varchar(500) DEFAULT NULL COMMENT '변경 사유 (마감일 변경 시 필수)',
-  MODIFY `is_hidden` enum('Y','N') NOT NULL DEFAULT 'N' COMMENT '숨김 여부 (기존 히스토리 삭제 승인분만 Y)',
-  ADD KEY `idx_task_histories_created_at` (`created_at`);
-
--- 7. 하위 작업
-CREATE TABLE `subtasks` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '하위 작업 번호',
-  `task_id` bigint NOT NULL COMMENT '업무',
-  `assignee_id` bigint NOT NULL COMMENT '담당자',
-  `title` varchar(200) NOT NULL COMMENT '제목',
-  `is_done` enum('Y','N') NOT NULL DEFAULT 'N' COMMENT '완료 여부',
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일',
-  PRIMARY KEY (`id`),
-  KEY `idx_subtasks_task_id` (`task_id`),
-  KEY `fk_subtasks_assignee` (`assignee_id`),
-  CONSTRAINT `fk_subtasks_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
-  CONSTRAINT `fk_subtasks_assignee` FOREIGN KEY (`assignee_id`) REFERENCES `members` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='하위 작업';
-
--- 8. 삭제 기록 (지운 대상과는 FK로 묶지 않는다)
-CREATE TABLE `deletion_logs` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '삭제 기록 번호',
-  `space_id` bigint NOT NULL COMMENT '스페이스',
-  `target_type` enum('TASK','EPIC') NOT NULL COMMENT '지운 대상 종류',
-  `title` varchar(200) NOT NULL COMMENT '지운 업무 제목 또는 에픽 이름',
-  `epic_name` varchar(100) DEFAULT NULL COMMENT '업무가 속했던 에픽 (업무일 때만)',
-  `deleted_by` bigint NOT NULL COMMENT '지운 사람',
-  `deleted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '지운 시각',
-  PRIMARY KEY (`id`),
-  KEY `idx_deletion_logs_space_deleted_at` (`space_id`,`deleted_at`),
-  KEY `fk_deletion_logs_deleted_by` (`deleted_by`),
-  CONSTRAINT `fk_deletion_logs_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`),
-  CONSTRAINT `fk_deletion_logs_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `members` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='업무·에픽 삭제 기록';
-
--- 9. 회원: 사원번호·팀·관리자 제거, 이메일 정리
-UPDATE members SET email = LOWER(TRIM(email));
-ALTER TABLE `members`
-  DROP INDEX `uk_members_employee_no`,
-  DROP COLUMN `employee_no`,
-  DROP COLUMN `team`,
-  DROP COLUMN `is_admin`,
-  MODIFY `email` varchar(255) NOT NULL COMMENT '이메일 (로그인 아이디, 소문자로 저장)';
-
--- 10. 이전 작업용 칼럼 정리
-ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
-```
-- 실행 전 전체 백업을 받는다. 2번의 영구 삭제는 되돌릴 수 없으므로 백업이 기존 소프트 삭제 업무의 유일한 사본이다. 백업 보관 기간을 정해 둔다.
-- 운영 DB에 바로 하지 말고, 운영 DB를 복사한 테스트 DB에서 이 SQL과 새 코드를 먼저 돌려 본다.
-- 하위 작업 삭제는 실제 삭제로 하고, 기록은 히스토리 `SUBTASK_DELETE`에 제목으로 남긴다.
+### 9.3 DB (새로 만들기)
+- 기존 테이블(`members`, `tasks`, `task_histories`, `requests`)과 데이터는 모두 지운다. **데이터 이전은 하지 않는다.**
+- 새 스키마는 **`docs/schema.sql`** 하나에 있다. 테이블 8개: `members`, `spaces`, `space_members`, `epics`, `tasks`, `subtasks`, `task_histories`, `deletion_logs`. FK 순서대로 적혀 있으니 위에서부터 실행한다.
+- 작성 규칙은 기존 DDL과 같다: 칼럼 `COMMENT`, `datetime` + `DEFAULT CURRENT_TIMESTAMP`, 이름 `uk_`·`fk_`·`idx_`, `utf8mb4_0900_ai_ci`.
+- `uk_members_email`은 `utf8mb4_0900_ai_ci`라 대소문자를 무시하고 중복을 막는다. 코드에서도 소문자로 바꿔 저장한다(FR-MEM-03).
+- 업무·스페이스 삭제는 FK `ON DELETE CASCADE`를 쓰지 않고 서비스에서 순서대로 지운다(업무: 삭제 기록 저장 → 하위 작업 → 히스토리 → 업무 / 스페이스: 삭제 기록 → 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스).
+- 첫 회원은 회원가입 화면으로 만든다. 관리자가 없으므로 따로 넣을 초기 데이터는 없다.
 - 서버 시간대는 한국 시간(Asia/Seoul)이다. 주간보고·요약의 날짜 계산은 서버 시간 기준이다.
 
 ### 9.4 단계별 작업 (커밋 단위)
 | 단계 | 커밋 | 완료 기준 |
 |---|---|---|
-| 0 | 10.2 결정 확정, 운영 DDL 확인, 9.3 SQL 확정 | 명세서 갱신 |
+| 0 | `docs/schema.sql` 작성 | 완료 |
 | 1 | `- 스페이스 엔티티, 권한 검사` | `Space`, `SpaceMember`, `SpaceAccess` |
 | 2 | `- 스페이스 만들기, 초대, 내보내기, 나가기, 주인 넘기기` | FR-SPC-01~12 |
 | 3 | `- 업무를 스페이스 기준으로` | FR-TSK-01~04, 07 |
@@ -1013,7 +855,7 @@ ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 | 11 | (Could) 스페이스 삭제, 기간 선택, WIP 제한, 저장 | 각 C 항목 |
 | 12 | 11장 시나리오로 수동 확인 | 전 항목 통과 |
 
-> 1~7단계는 DB 이전(9.3 전체)과 함께 **한 번에 배포**한다. 중간 상태(팀과 스페이스가 섞인 상태)로는 서버가 `validate`를 통과하지 못한다.
+> 1~7단계는 **한 번에 배포**한다. 배포할 때 DB를 `docs/schema.sql`로 새로 만든다. 중간 상태(팀과 스페이스가 섞인 상태)로는 서버가 `validate`를 통과하지 못한다.
 
 ---
 
@@ -1027,7 +869,7 @@ ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 | 초대 | 스페이스 주인이 이메일로 초대 |
 | 내보내기 | 스페이스 주인이 함 |
 | 권한 요청·팀 변경 요청 | 없앰 |
-| 히스토리 삭제 | 없앰 (기존 숨김은 유지) |
+| 히스토리 삭제·숨김 | 없앰 |
 | 시스템 관리자 | 없앰 |
 | 회원가입·로그인 | 이름·이메일·비밀번호, 이메일 로그인, 대소문자 무시, 중복 금지 |
 | 주간보고 | 주 시작 월요일, 기본 범위 내 업무, 완료한 업무와 완료한 하위 작업만, 5.6 형식. 남의 업무 안에서 내가 완료한 하위 작업도 업무와 함께 넣음 |
@@ -1044,7 +886,6 @@ ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 ### 10.2 확정 (2026-11-28 추가)
 | 내용 | 결정 |
 |---|---|
-| 기존 팀 데이터 이전 | 팀마다 스페이스 1개, 주인 = 그 팀에서 가장 먼저 가입한 회원, 멤버 = 현재 팀원 + 그 팀 업무를 쓴 회원 |
 | 내보낸 사람의 업무 | 스페이스에 남고 "(나감)" 표시, 남은 멤버가 이어서 수정 |
 | 초대 | 수락 절차 없음 (바로 멤버) |
 | 회원 탈퇴 | 보류 (1차 없음) |
@@ -1056,12 +897,11 @@ ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 | 미완료 하위 작업이 남았는데 완료로 바꾸면 | 확인 후 완료 |
 | 테스트 코드 | 쓰지 않는다. 11장 수동 시나리오로 확인 |
 | 서버 시간대 | 한국 시간 (Asia/Seoul) |
-| DB 이전 | 9.3 SQL을 직접 실행 |
+| DB | 기존 테이블·데이터를 모두 지우고 `docs/schema.sql`로 새로 만든다 (데이터 이전 없음) |
 
 ### 10.3 제안값으로 진행 (바꿀 때만 알려 주세요)
 | # | 내용 | 제안값 |
 |---|---|---|
-| D7 | 최근 완료 집계에서 숨김 히스토리 | 세지 않음 |
 | D8 | 팀 업무량 기준 | 미완료만 (상태 개요는 전체) |
 | D12 | 하위 작업 삭제 | 실제 삭제 + 히스토리 기록 |
 | D13 | 스페이스당 업무가 아주 많을 때 보드 상한 | 1차는 없음 |
@@ -1098,13 +938,6 @@ ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 | T18-1 | A(작성자)가 히스토리 5건·하위 작업 3건인 진행중 업무 삭제 | 경고창에 "히스토리 5건, 하위 작업 3건" 표시. 취소하면 그대로, 확인하면 업무·하위 작업·히스토리 모두 DB에서 사라짐, 서버 로그에 1줄 |
 | T18-2 | 스페이스 밖 회원이 삭제 API 호출 | 403 |
 
-**데이터 이전**
-| # | 시나리오 | 기대 결과 |
-|---|---|---|
-| T20 | 이전 후 기존 ECM1팀 회원 로그인 | "ECM1팀" 스페이스가 보이고 기존 업무가 그대로 |
-| T21 | 이전에 ECM1 → DB1로 팀을 옮긴 회원 | ECM1팀·DB1팀 스페이스 둘 다 멤버, 자기 옛 업무가 보임 |
-| T22 | 이전 후 진행도 | 완료 업무 100, 나머지 `-` |
-
 **하위 작업**
 | # | 시나리오 | 기대 결과 |
 |---|---|---|
@@ -1135,7 +968,6 @@ ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 | T64 | 업무 3건이 있는 에픽 삭제 | `EPIC_NOT_EMPTY`. 업무를 다른 에픽으로 옮긴 뒤 삭제 성공, 삭제 기록 1건 |
 | T65 | 같은 스페이스에 같은 이름 에픽 등록 | `DUPLICATE_EPIC_NAME` |
 | T66 | 에픽 화면 | 에픽별 업무 수·진행률, 이름 검색 동작 |
-| T67 | 이전 후 기존 업무 | 모두 "기존 업무" 에픽, 담당자 = 작성자 |
 | T41 | 하위 작업 없는 진행중 업무를 완료로 끌기 | 완료 칸, 100%, 히스토리 2건 |
 | T42 | 하위 작업 2/5 업무를 완료로 끌기 | 확인창. 취소하면 원래 칸, 확인하면 완료·100% |
 | T43 | 하위 작업 없는 완료 업무를 진행중으로 끌기 | 진행중, 진행도 `-` |
@@ -1162,4 +994,4 @@ ALTER TABLE `spaces` DROP COLUMN `legacy_team`;
 | T82 | 주인이 스페이스 삭제, 이름을 다르게 입력 | [삭제] 비활성화 |
 | T83 | 주인이 스페이스 삭제, 이름 맞게 입력 | 에픽·업무·하위 작업·히스토리·삭제 기록·멤버 모두 DB에서 사라짐, 모든 멤버 목록에서 사라짐, 서버 로그 1줄 |
 | T84 | 멤버(주인 아님)가 스페이스 삭제 API 호출 | 403 |
-| T85 | 9.3 이전 후 기존 업무의 수정일 | 이전 전과 같음 (`updated_at`이 바뀌지 않음) |
+| T85 | 빈 DB에 `docs/schema.sql` 실행 후 서버 시작 | `validate` 통과, 회원가입부터 정상 동작 |
