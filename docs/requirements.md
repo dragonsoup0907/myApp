@@ -26,7 +26,7 @@
 | 하위 작업 등록·완료 체크·삭제, 진행도 자동 계산 | 하위 작업의 담당자·마감일·상태 |
 | 상태 칸 보드, 드래그로 상태 변경, 빠른 필터, 스윔레인 | 스프린트, 백로그, 에픽, 칸 안 순서 바꾸기(Rank) |
 | 스페이스 요약 대시보드 | AI 요약(LLM 연동), 실시간 갱신(WebSocket) |
-| **제거**: 팀, 사원번호, 시스템 관리자, 요청 기능 전체(관리자 권한·팀 변경·히스토리 삭제 요청), 계정 잠금 해제 화면 | |
+| **제거**: 팀, 사원번호, 시스템 관리자, 요청 기능 전체(관리자 권한·팀 변경·히스토리 삭제 요청), 계정 잠금 해제 화면, 업무 상태 보류·취소, 소프트 삭제 | |
 
 ### 1.3 반드시 지킬 원칙
 1. **기술 스택은 바꾸지 않는다.** 새 라이브러리를 추가하지 않는다(차트·드래그·메일 라이브러리 포함).
@@ -111,13 +111,13 @@ webapp
 ### 3.1 Jira 보드 (Kanban / Scrum Board)
 | Jira 기능 | 설명 | 이 앱에 적용 |
 |---|---|---|
-| 칸(Column) | 칸 하나가 하나 이상의 상태에 연결. 카드를 옮기면 상태 전환. 기본 칸: Scrum은 To Do / In Progress / Done, Kanban은 Backlog / Selected for Development / In Progress / Done | **적용.** Scrum 기본 칸처럼 3칸(대기 / 진행 중 / 완료). 보류는 진행 중 칸, 취소는 완료 칸에 상태 표시와 함께 |
+| 칸(Column) | 칸 하나가 하나 이상의 상태에 연결. 카드를 옮기면 상태 전환. 기본 칸: Scrum은 To Do / In Progress / Done, Kanban은 Backlog / Selected for Development / In Progress / Done | **적용.** Scrum 기본 칸처럼 3칸(대기 / 진행 중 / 완료). 업무 상태도 3개로 줄여 칸과 1:1 |
 | 카드 | 키, 요약, 담당자, 우선순위, 기한 등 | **적용.** 제목, 작성자, 중요도, 진행도·하위 작업 수, 마감일·D-day |
 | 드래그 앤 드롭 | 전환 화면이 있으면 옮길 때 입력창이 뜸 | **적용.** 입력창 없이 바로 이동, 막히는 이동은 오류 안내 |
 | 칸별 개수 / WIP 제한 | 칸 머리에 개수, 제한 초과 시 빨간 표시 | 개수는 **적용**, WIP 제한은 선택(Could) |
 | 스윔레인 | 담당자, 에픽, 우선순위별 가로 줄 | **적용.** 없음 / 작성자 / 중요도 |
 | 빠른 필터 | "내 이슈만" 등 토글 | **적용.** 내 업무, 마감 임박, 지연, 중요도, 검색어 |
-| 완료 칸 숨김 | Kanban은 오래된 완료 이슈를 보드에서 숨김 | **적용.** 완료·취소는 최근 14일 수정분만 |
+| 완료 칸 숨김 | Kanban은 오래된 완료 이슈를 보드에서 숨김 | **적용.** 완료는 최근 14일 수정분만 |
 | 칸 안 순서(Rank) | 끌어서 순서 지정 | **제외.** 중요도 → 마감일 순 고정 정렬 |
 | 백로그·스프린트 | Scrum 전용 | **제외** |
 
@@ -168,7 +168,8 @@ webapp
 | Space member | `SpaceMember` |
 | Issue | `Task` |
 | Sub-task | `Subtask` |
-| Status | `TaskStatus` (WAITING, IN_PROGRESS, ON_HOLD, DONE, CANCELED) |
+| Status | `TaskStatus` (WAITING, IN_PROGRESS, DONE) — 보류·취소 제거 |
+| Delete work items | 영구 삭제(업무·하위 작업·히스토리). 한 번도 진행된 적 없는 업무만 |
 | Priority | `Importance` (HIGH, MEDIUM, LOW) |
 | Assignee | `Task.writer` (작성자 = 담당자) |
 | Due date | `Task.dueDate`, `Task.dDay()` |
@@ -193,7 +194,7 @@ webapp
 | 스페이스 만들기 | - | O | O | O |
 | 스페이스 업무·보드·요약 보기 | - | X (403) | O | O |
 | 업무 등록·수정, 하위 작업, 보드 이동 | - | X | O | O |
-| 업무 삭제 | - | X | 내가 쓴 업무, 대기중일 때만 | 언제든 |
+| 업무 삭제 (한 번도 진행된 적 없는 업무만) | - | X | 내가 쓴 업무 | 모든 업무 |
 | 멤버 초대·내보내기 | - | X | X | O |
 | 스페이스 이름 변경, 주인 넘기기 | - | X | X | O |
 | 스페이스 나가기 | - | - | O | 주인을 넘긴 뒤에만 |
@@ -247,9 +248,13 @@ webapp
 | FR-TSK-01 | 업무는 스페이스 하나에 속한다. 등록할 때 현재 스페이스로 정하고 바꾸지 않는다. | M |
 | FR-TSK-02 | 업무 목록은 현재 스페이스의 업무만 보여 준다. 기존 검색(제목·작성자), 상태·중요도 필터, 수정일 내림차순, 10개씩 페이지는 그대로. | M |
 | FR-TSK-03 | 업무 상세·수정·하위 작업은 스페이스 멤버 누구나 할 수 있다. (기존: 작성자·관리자) | M |
-| FR-TSK-04 | 업무 삭제는 작성자(대기중일 때만)와 스페이스 주인(언제든)만. (기존: 작성자·관리자) | M |
+| FR-TSK-04 | 업무 삭제는 작성자와 스페이스 주인만 한다. 둘 다 **한 번도 진행된 적 없는 업무**만 삭제할 수 있다: 상태가 대기중이고, 상태 변경(STATUS) 히스토리가 한 건도 없는 업무. 그 외는 `TASK_NOT_DELETABLE`("한 번도 진행되지 않은 대기중 업무만 삭제할 수 있습니다."). (진행했다가 대기중으로 되돌린 업무를 지워 이력을 없애는 것을 막는다) | M |
+| FR-TSK-08 | 삭제는 **영구 삭제**다. 업무, 하위 작업, 히스토리를 한 트랜잭션에서 모두 지운다. 소프트 삭제(`deleted_at`)는 없앤다. | M |
+| FR-TSK-09 | 삭제 버튼을 누르면 "히스토리까지 모두 지워지고 되돌릴 수 없습니다." 확인창을 띄운다. 삭제할 수 없는 업무에는 삭제 버튼을 보이지 않는다. | M |
+| FR-TSK-10 | 삭제하면 서버 로그(Logback)에 "누가, 언제, 어떤 업무(id, 스페이스 id, 제목)를 지웠는지" 한 줄 남긴다. DB에는 남기지 않는다. | M |
+| FR-TSK-11 | 업무 상태는 대기중·진행중·완료 3개다. 진행하다 접는 업무는 **완료**로 처리한다(별도 취소 상태 없음). | M |
 | FR-TSK-05 | 업무 목록에 [내 업무] 필터를 추가한다. | S |
-| FR-TSK-06 | **내 업무** 화면(`/my-tasks`): 내가 멤버인 모든 스페이스에서 내가 쓴 업무를 스페이스 이름과 함께 보여 준다. 완료·취소는 기본으로 숨기고 체크하면 보여 준다. | S |
+| FR-TSK-06 | **내 업무** 화면(`/my-tasks`): 내가 멤버인 모든 스페이스에서 내가 쓴 업무를 스페이스 이름과 함께 보여 준다. 완료는 기본으로 숨기고 체크하면 보여 준다. | S |
 | FR-TSK-07 | 히스토리 삭제 요청 버튼을 없앤다. 이미 숨김 처리된 히스토리는 계속 숨긴다. | M |
 
 ### 5.4 하위 작업과 진행도
@@ -267,14 +272,13 @@ webapp
 | FR-SUB-01 | 업무 상세 화면에 하위 작업 목록(체크박스 + 제목)과 추가 입력칸을 둔다. | M |
 | FR-SUB-02 | 하위 작업은 제목(필수, 공백 불가, 최대 200자)과 완료 여부만 가진다. 등록 순서대로 표시한다. | M |
 | FR-SUB-03 | 하위 작업 추가·체크·해제·제목 수정·삭제는 스페이스 멤버 누구나 할 수 있다. | M |
-| FR-SUB-04 | 삭제된 업무, 취소 상태 업무의 하위 작업은 바꿀 수 없다(`TASK_NOT_FOUND`, `TASK_CANCELED`). | M |
+| FR-SUB-04 | 없는 업무의 하위 작업은 바꿀 수 없다(`TASK_NOT_FOUND`). | M |
 | FR-SUB-05 | 업무 수정 화면과 `PATCH /api/tasks/{id}`에서 진행도 입력을 없앤다. | M |
 | FR-SUB-06 | 하위 작업이 바뀔 때마다 진행도를 다시 계산하고, 값이 바뀌면 PROGRESS 히스토리를 남긴다(사유 없음). | M |
-| FR-SUB-07 | 하위 작업이 모두 완료되면 상위 업무가 대기중·진행중일 때 완료로 바꾼다. | M |
+| FR-SUB-07 | 하위 작업이 모두 완료되면 상위 업무를 완료로 바꾼다. | M |
 | FR-SUB-08 | 완료된 업무에 하위 작업을 추가하거나 체크를 해제하면 상위 업무를 진행중으로 바꾼다. | M |
 | FR-SUB-09 | 대기중 업무의 하위 작업을 처음 완료하면 상위 업무를 진행중으로 바꾼다(기존 "대기중에서 진행도를 올리면 진행중" 규칙을 이어감). | M |
-| FR-SUB-10 | 보류·취소 업무는 하위 작업이 바뀌어도 상태를 자동으로 바꾸지 않는다(진행도만 다시 계산). | M |
-| FR-SUB-11 | 미완료 하위 작업이 남은 업무는 완료로 바꿀 수 없다(보드 이동, 업무 수정 모두). `SUBTASKS_NOT_DONE`. | M |
+| FR-SUB-11 | 미완료 하위 작업이 남아 있어도 완료로 바꿀 수 있다(진행하다 접는 업무). 화면은 "미완료 하위 작업 N개가 남아 있습니다. 완료할까요?" 확인창을 띄운다. 남은 하위 작업은 체크하지 않은 채로 두어 "하지 않은 일"이 기록으로 남는다. 진행도는 "완료면 100" 규칙대로 100. | M |
 | FR-SUB-12 | 마지막 하위 작업을 삭제하면 진행도는 없음(완료 상태면 100). | M |
 | FR-SUB-13 | 하위 작업 추가·완료·해제·삭제를 히스토리에 남긴다("하위 작업 추가: API 설계"). 제목 수정은 남기지 않는다. | M |
 | FR-SUB-14 | 업무 등록 화면에서 하위 작업을 함께 입력할 수 있다. | S |
@@ -282,7 +286,7 @@ webapp
 
 **바뀌는 기존 규칙**
 - "진행도를 낮추면 사유 필수"는 없어지고, 사유 필수는 **마감일 변경**에만 남는다. `REASON_REQUIRED` 메시지를 "마감일을 바꿀 때는 변경 사유가 필요합니다."로 바꾼다.
-- "진행도 100 ⇔ 완료"는 "완료면 진행도 100"으로 바뀐다. 하위 작업이 모두 끝난 업무를 보류·진행중으로 옮기는 것은 허용한다.
+- "진행도 100 ⇔ 완료"는 "완료면 진행도 100"으로 바뀐다. 하위 작업이 모두 끝난 업무를 진행중으로 옮기는 것은 허용한다(진행도는 완료 비율 100%).
 - `INVALID_PROGRESS_STATUS`는 지운다.
 
 ### 5.5 보드
@@ -290,12 +294,11 @@ webapp
 | ID | 요구사항 | 우선 |
 |---|---|---|
 | FR-BRD-01 | 스페이스 메뉴에 [보드]를 추가하고 `/spaces/{spaceId}/board` 화면을 제공한다. | M |
-| FR-BRD-02 | 칸은 대기 → 진행 중 → 완료 3개 고정. 업무 상태 5개는 그대로 두고 칸에 나눠 담는다: 대기 = 대기중, 진행 중 = 진행중 + 보류, 완료 = 완료 + 취소. | M |
-| FR-BRD-03 | 칸 머리에 칸 이름과 카드 개수(칸에 담긴 상태 전부). | M |
-| FR-BRD-04 | 카드에 제목, 작성자 이름("(나감)" 포함), 중요도, 진행도("하위 작업 2/5" + 막대, 하위 작업이 없으면 표시 안 함, 완료는 100%), 마감일, D-day. 보류·취소 카드에는 "보류"·"취소" 표시를 붙이고, 취소 카드는 흐리게 보여 준다. `delay`는 기존 `.delay` 스타일. | M |
-| FR-BRD-05 | 삭제된 업무는 표시하지 않는다. | M |
-| FR-BRD-06 | 완료 칸(완료·취소)은 최근 14일 안에 수정된 업무만. 칸 아래에 "그 이전 업무는 업무 목록에서 확인" 안내와 링크. | M |
-| FR-BRD-07 | 칸 안 정렬: 진행 중 칸은 진행중 → 보류, 완료 칸은 완료 → 취소 순으로 먼저 나누고, 그 안에서 중요도(상→하), 마감일(빠른 순), 수정일(최신 순). | M |
+| FR-BRD-02 | 칸은 대기 → 진행 중 → 완료 3개 고정. 업무 상태 3개와 1:1. | M |
+| FR-BRD-03 | 칸 머리에 칸 이름과 카드 개수. | M |
+| FR-BRD-04 | 카드에 제목, 작성자 이름("(나감)" 포함), 중요도, 진행도("하위 작업 2/5" + 막대, 하위 작업이 없으면 표시 안 함, 완료는 100%), 마감일, D-day. `delay`는 기존 `.delay` 스타일. | M |
+| FR-BRD-06 | 완료 칸은 최근 14일 안에 수정된 업무만. 칸 아래에 "그 이전 업무는 업무 목록에서 확인" 안내와 링크. | M |
+| FR-BRD-07 | 칸 안 정렬: 중요도(상→하), 마감일(빠른 순), 수정일(최신 순). | M |
 | FR-BRD-08 | 카드를 누르면 업무 상세로 이동. | M |
 | FR-BRD-09 | 빠른 필터: [내 업무] [마감 임박(D-3 이내)] [지연] 토글, 중요도 선택, 제목 검색. AND 조건. | S |
 | FR-BRD-10 | 스윔레인: 없음(기본) / 작성자별 / 중요도별. 줄마다 이름과 건수. | S |
@@ -307,20 +310,20 @@ webapp
 | FR-BRD-22 | 실패하면 `showError()`로 보여 주고 카드를 원래 칸으로 되돌린다. | M |
 | FR-BRD-23 | 성공하면 보드를 다시 불러와 개수·정렬·진행도·D-day를 서버 값으로 맞춘다. | M |
 | FR-BRD-24 | 상태 변경은 기존 히스토리 규칙대로 남는다(STATUS, 자동으로 바뀐 PROGRESS 포함). | M |
-| FR-BRD-25 | 카드마다 상태 메뉴(`⋯` 버튼)를 두고 5개 상태 중 하나로 바꿀 수 있다. 보류로 바꾸기·보류 풀기·취소·취소 되돌리기는 이 메뉴로 한다(같은 칸 안의 상태 변경이라 끌어서는 할 수 없음). 보내는 요청은 끌기와 같은 `PATCH {status}`. | M |
+| FR-BRD-25 | 미완료 하위 작업이 남은 카드를 완료 칸에 놓으면 FR-SUB-11 확인창을 띄운다. 취소하면 원래 칸으로 되돌린다. | M |
 
 **놓은 칸에 따른 상태** (끌기는 칸이 바뀔 때만 요청)
 | 놓은 칸 | 바뀌는 상태 |
 |---|---|
 | 대기 | 대기중 |
-| 진행 중 | 진행중 (보류 카드를 다른 칸에서 끌어와도 진행중) |
+| 진행 중 | 진행중 |
 | 완료 | 완료 |
 
 **이동별 처리**
 | 출발 → 도착 | 하위 작업 없음 | 하위 작업 있음 |
 |---|---|---|
-| 아무 칸 → 완료 | 이동, 진행도 100 | 모두 완료면 이동. 미완료가 남으면 막음(`SUBTASKS_NOT_DONE`) |
-| 완료 칸(완료·취소) → 다른 칸 | 이동, 진행도 없음 | 이동, 진행도는 완료 비율 그대로 |
+| 아무 칸 → 완료 | 이동, 진행도 100 | 모두 완료면 바로 이동. 미완료가 남으면 확인창 후 이동, 진행도 100 |
+| 완료 → 다른 칸 | 이동, 진행도 없음 | 이동, 진행도는 완료 비율 그대로 |
 | 그 외 | 이동 | 이동 |
 
 ### 5.6 요약
@@ -333,20 +336,19 @@ webapp
 | FR-SUM-04 | 중요도 분석: 미완료 업무의 상/중/하 가로 막대. | M |
 | FR-SUM-05 | 업무량: 작성자별 미완료 업무 건수와 비율 막대, 많은 순. 나간 사람은 "(나감)" 표시. | M |
 | FR-SUM-06 | 최근 활동 20건(숨김 제외): "시각 · 변경자 · 업무 제목 · 변경 내용". 문구는 업무 상세 히스토리와 같다. 업무 내용 변경은 "업무 내용 수정"만. | M |
-| FR-SUM-07 | 최근 활동에서 삭제된 업무는 링크 없이 "(삭제됨)". | M |
-| FR-SUM-08 | 지연 업무: 마감일이 지났고 완료·취소가 아닌 업무를 오래된 순 최대 10건(제목, 작성자, 마감일, 지연 일수). | S |
+| FR-SUM-08 | 지연 업무: 마감일이 지났고 완료가 아닌 업무를 오래된 순 최대 10건(제목, 작성자, 마감일, 지연 일수). | S |
 | FR-SUM-09 | 기간 선택 7 / 14 / 30일(기본 7). | C |
 | FR-SUM-10 | 업무가 없으면 위젯마다 "업무가 없습니다.", 0으로 나누지 않는다. | M |
 
-**지표 계산식** (삭제되지 않은 업무, 현재 스페이스, 기준 = 서버 현재 시각)
+**지표 계산식** (현재 스페이스, 기준 = 서버 현재 시각)
 | 지표 | 계산 |
 |---|---|
 | 생성 | `createdAt >= 지금 - 7일` |
 | 업데이트 | `updatedAt >= 지금 - 7일` (생성 포함) |
 | 완료 | 히스토리 `field = STATUS`, `afterValue = 'DONE'`, `createdAt >= 지금 - 7일`, 숨김 제외인 업무 수(중복 제거) |
-| 마감 예정 | `오늘 <= dueDate <= 오늘 + 7일`, 완료·취소 아님 |
-| 지연 | `dueDate < 오늘`, 완료·취소 아님 |
-| 미완료 | 대기중·진행중·보류 |
+| 마감 예정 | `오늘 <= dueDate <= 오늘 + 7일`, 완료 아님 |
+| 지연 | `dueDate < 오늘`, 완료 아님 |
+| 미완료 | 대기중·진행중 |
 
 ### 5.7 없애는 기능
 | 기능 | 처리 |
@@ -357,6 +359,8 @@ webapp
 | 요청 기능 전체 (관리자 권한 부여·해제, 팀 변경, 히스토리 삭제 / 목록·상세·승인·거절 화면) | 없앰 |
 | 계정 잠금 해제 화면 | 15분 자동 해제만 |
 | "마지막 관리자는 해제 불가" (`LAST_ADMIN`) | 없앰. 대신 "주인은 넘긴 뒤에만 나가기" |
+| 업무 상태 보류(`ON_HOLD`)·취소(`CANCELED`) | 없앰. 기존 보류는 진행중, 취소는 완료로 옮김 |
+| 업무 소프트 삭제 (`deleted_at`, 히스토리 DELETE) | 영구 삭제로 바꿈 |
 
 ---
 
@@ -394,9 +398,9 @@ webapp
 | `GET /api/spaces/{spaceId}/tasks` | 멤버 | 기존 `GET /api/tasks`를 옮김. 파라미터에 `mine` 추가 |
 | `POST /api/spaces/{spaceId}/tasks` | 멤버 | 기존 `POST /api/tasks`를 옮김. 본문에 `subtasks: ["제목", ...]` 선택 추가 |
 | `GET /api/tasks/mine` | 회원 | 새로 추가. 내 업무(모든 스페이스), `includeClosed`, `page` |
-| `GET /api/tasks/{taskId}` | 멤버 | 응답에 `space: { id, name }`, `subtasks: [{ id, title, done }]`, 작성자 `left`(나감 여부) 추가, `progress`는 `null` 가능 |
-| `PATCH /api/tasks/{taskId}` | 멤버 | 본문에서 `progress` 제거. 오류 `SUBTASKS_NOT_DONE` 추가, `INVALID_PROGRESS_STATUS` 제거 |
-| `DELETE /api/tasks/{taskId}` | 작성자(대기중)·주인 | 관리자 → 주인 |
+| `GET /api/tasks/{taskId}` | 멤버 | 응답에 `space: { id, name }`, `subtasks: [{ id, title, done }]`, 작성자 `left`(나감 여부), 삭제 가능 여부 `deletable` 추가, `progress`는 `null` 가능 |
+| `PATCH /api/tasks/{taskId}` | 멤버 | 본문에서 `progress` 제거, `status`는 3개만. `INVALID_PROGRESS_STATUS` 제거 |
+| `DELETE /api/tasks/{taskId}` | 작성자·주인 | 한 번도 진행된 적 없는 업무만, 영구 삭제(FR-TSK-04, 08) |
 | `POST /api/tasks/{taskId}/histories/{historyId}/delete-requests` | - | **삭제** |
 
 ### 6.4 하위 작업
@@ -407,7 +411,7 @@ webapp
 | `DELETE /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `TaskDetailResponse` |
 
 - 권한: 스페이스 멤버. 응답을 업무 상세 전체로 돌려줘서 진행도·상태·히스토리를 한 번에 다시 그린다.
-- 오류: `FORBIDDEN`, `TASK_NOT_FOUND`, `SUBTASK_NOT_FOUND`(다른 업무의 하위 작업 id 포함), `TASK_CANCELED`, `VALIDATION_FAILED`.
+- 오류: `FORBIDDEN`, `TASK_NOT_FOUND`, `SUBTASK_NOT_FOUND`(다른 업무의 하위 작업 id 포함), `VALIDATION_FAILED`.
 
 ### 6.5 `GET /api/spaces/{spaceId}/board`
 파라미터: `importance`, `keyword`, `mine`(boolean), `due`(`SOON` | `DELAY`) — 모두 선택
@@ -420,7 +424,7 @@ webapp
       "count": 2,
       "cards": [
         {
-          "id": 12, "title": "배치 개선", "status": "ON_HOLD", "progress": 40,
+          "id": 12, "title": "배치 개선", "status": "IN_PROGRESS", "progress": 40,
           "subtaskDone": 2, "subtaskTotal": 5,
           "importance": "HIGH", "writer": { "id": 3, "name": "홍길동", "left": false },
           "dueDate": "2026-12-01", "dDay": "D-3",
@@ -431,7 +435,7 @@ webapp
   ]
 }
 ```
-- `columns`는 항상 3개(`WAITING`, `IN_PROGRESS`, `DONE` 순). 칸 코드는 칸 이름일 뿐이고, 카드의 실제 상태는 `status`로 내려준다.
+- `columns`는 항상 3개(`WAITING`, `IN_PROGRESS`, `DONE` 순). 칸 = 상태.
 - 페이지를 나누지 않는다. 스윔레인은 화면에서 묶는다.
 
 ### 6.6 `GET /api/spaces/{spaceId}/summary`
@@ -454,7 +458,7 @@ webapp
   "delayed": [ { "id": 7, "title": "문서 정리", "writerName": "김철수", "dueDate": "2026-11-20", "delayDays": 8 } ]
 }
 ```
-- `statusCounts` 5개, `importanceCounts` 3개 모두 포함(0건 포함). CONTENT 활동은 `beforeValue`/`afterValue`를 `null`로.
+- `statusCounts` 3개, `importanceCounts` 3개 모두 포함(0건 포함). CONTENT 활동은 `beforeValue`/`afterValue`를 `null`로.
 
 ### 6.7 화면 주소
 | 주소 | 뷰 |
@@ -499,18 +503,15 @@ webapp
 ### 7.4 보드 (`/spaces/{id}/board`)
 ```
 [검색어____] [중요도 전체▼] [내 업무] [마감 임박] [지연]   스윔레인 [없음▼]
-┌ 대기 3 ──────────┐┌ 진행 중 3 ────────┐┌ 완료 2 ──────────┐
+┌ 대기 1 ──────────┐┌ 진행 중 1 ────────┐┌ 완료 1 ──────────┐
 │┌───────────────┐││┌───────────────┐││┌───────────────┐│
-││배치 개선     ⋯ ││││화면 개편     ⋯ ││││문서 정리     ⋯ ││
+││배치 개선       ││││화면 개편       ││││문서 정리       ││
 ││상 · 홍길동      ││││중 · 김철수      ││││하 · 홍길동      ││
 ││12-01 D-3       ││││▓▓░░ 2/5         ││││100%            ││
 │└───────────────┘│││12-05 D-7       ││││└───────────────┘│
 │                  ││└───────────────┘││┌───────────────┐│
-│                  ││┌───────────────┐││[취소] 옛 기능 ⋯ ││ ← 흐리게
-│                  │││[보류] 연동 ⋯   ││││└───────────────┘│
-│                  ││└───────────────┘││14일 이전은 업무 목록에서│
+│                  ││                  ││14일 이전은 업무 목록에서│
 ```
-- `⋯` 메뉴: 대기중 / 진행중 / 보류 / 완료 / 취소 중 선택 (FR-BRD-25)
 
 ### 7.5 요약 (`/spaces/{id}/summary`)
 ```
@@ -591,11 +592,14 @@ webapp
 | `MemberRepository` | `findByEmployeeNo`, `existsByEmployeeNo`, `countByAdmin` 제거, `findByEmail` 추가 |
 | `TaskRepository` | `search`의 팀 조건을 스페이스 조건으로, 작성자 조건 추가. 보드·요약·내 업무 쿼리 추가 |
 | `TaskHistoryRepository` | 최근 활동, 최근 완료 업무 수 추가 |
-| `TaskService` | 팀·관리자 검사를 `SpaceAccess`로 교체, 삭제 권한을 주인으로, 하위 작업 함께 등록 |
+| `TaskService` | 팀·관리자 검사를 `SpaceAccess`로 교체, 하위 작업 함께 등록. 삭제: 작성자·주인 + 진행 이력 확인 → 하위 작업·히스토리·업무 순서로 영구 삭제 → 로그 한 줄 |
+| `TaskStatus` | `ON_HOLD`, `CANCELED` 제거. 단 `common.js`의 `LABELS.status`에는 보류·취소 이름을 남긴다(옛 히스토리 "진행중 → 보류" 표시용) |
+| `HistoryAction` | `DELETE` 제거 |
+| `TaskHistoryRepository`, `SubtaskRepository` | 업무별 일괄 삭제(`@Modifying @Query("delete from ... where task.id = :taskId")`), 업무별 STATUS 히스토리 존재 확인 추가 |
 | `AuthService`, `MemberService` | 이메일 로그인, 가입 간소화, 이메일 변경 시 비밀번호 확인, `unlock()` 제거 |
 | `LoginCheckInterceptor` | `@AdminOnly` 검사 제거 |
 | `WebConfig` | 인터셉터 예외 경로에서 `/api/teams` 제거 |
-| `ErrorCode` | 추가: `SPACE_NOT_FOUND`, `ALREADY_SPACE_MEMBER`, `OWNER_CANNOT_LEAVE`, `NOT_SPACE_MEMBER`(주인 넘기기 대상), `SUBTASK_NOT_FOUND`, `SUBTASKS_NOT_DONE`, `TASK_CANCELED`. 제거: `INVALID_TEAM`, `SAME_TEAM`, `DUPLICATE_EMPLOYEE_NO`, `REQUEST_*`, `LAST_ADMIN`, `HISTORY_NOT_FOUND`, `INVALID_PROGRESS_STATUS`. 메시지 변경: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `REASON_REQUIRED`, `MEMBER_NOT_FOUND`(초대용 문구) |
+| `ErrorCode` | 추가: `SPACE_NOT_FOUND`, `ALREADY_SPACE_MEMBER`, `OWNER_CANNOT_LEAVE`, `NOT_SPACE_MEMBER`(주인 넘기기 대상), `SUBTASK_NOT_FOUND`. 제거: `INVALID_TEAM`, `SAME_TEAM`, `DUPLICATE_EMPLOYEE_NO`, `REQUEST_*`, `LAST_ADMIN`, `HISTORY_NOT_FOUND`, `INVALID_PROGRESS_STATUS`. 메시지 변경: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `REASON_REQUIRED`, `MEMBER_NOT_FOUND`(초대용 문구), `TASK_NOT_DELETABLE` |
 | `SignupRequest`, `LoginRequest`, `UpdateProfileRequest` | 6.1 본문대로 |
 | `TaskCreateRequest`, `TaskUpdateRequest`, `TaskSearchCondition` | `subtasks` 추가, `progress` 제거, `mine` 추가 |
 | `TaskDetailResponse`, `TaskListResponse`, `MemberResponse` | 6.3, 6.1대로 |
@@ -677,9 +681,23 @@ ALTER TABLE tasks MODIFY space_id BIGINT NOT NULL,
     ADD CONSTRAINT fk_tasks_space FOREIGN KEY (space_id) REFERENCES spaces (id),
     DROP COLUMN team;
 
--- 4. 진행도 NULL 허용 + 정리 (완료는 100, 나머지는 없음)
+-- 4. 상태 3개로: 보류 → 진행중, 취소 → 완료 (status가 MySQL ENUM이라고 보고 작성)
+UPDATE tasks SET status = 'IN_PROGRESS' WHERE status = 'ON_HOLD';
+UPDATE tasks SET status = 'DONE' WHERE status = 'CANCELED';
+ALTER TABLE tasks MODIFY status ENUM('WAITING','IN_PROGRESS','DONE') NOT NULL;
+
+-- 진행도 NULL 허용 + 정리 (완료는 100, 나머지는 없음)
 ALTER TABLE tasks MODIFY progress TINYINT NULL;
 UPDATE tasks SET progress = CASE WHEN status = 'DONE' THEN 100 ELSE NULL END;
+
+-- 이미 소프트 삭제된 업무는 영구 삭제 (히스토리 먼저. requests는 5번에서 지우므로 그 뒤에 실행해도 됨)
+DELETE FROM requests WHERE history_id IN
+    (SELECT h.id FROM task_histories h JOIN tasks k ON k.id = h.task_id WHERE k.deleted_at IS NOT NULL);
+DELETE h FROM task_histories h JOIN tasks k ON k.id = h.task_id WHERE k.deleted_at IS NOT NULL;
+DELETE FROM tasks WHERE deleted_at IS NOT NULL;
+ALTER TABLE tasks DROP COLUMN deleted_at;
+-- task_histories.action이 ENUM이면 DELETE 값 제거
+-- ALTER TABLE task_histories MODIFY action ENUM('CREATE','UPDATE') NOT NULL;
 
 -- 5. 정리: 요청 테이블(히스토리를 참조하므로 먼저), 회원 칼럼, 이전 작업용 칼럼
 DROP TABLE requests;
@@ -703,11 +721,12 @@ CREATE TABLE subtasks (
 --     'SUBTASK_ADD','SUBTASK_DONE','SUBTASK_UNDONE','SUBTASK_DELETE');
 
 -- 8. 조회 성능
-CREATE INDEX idx_tasks_space_deleted_status ON tasks (space_id, deleted_at, status);
+CREATE INDEX idx_tasks_space_status ON tasks (space_id, status);
 CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 ```
 - 저장소에 DDL 파일이 없어서 칼럼 타입·제약 이름(`created_at` 정밀도, `field` 타입, 사원번호 유니크 키 이름 등)은 운영 DB의 `SHOW CREATE TABLE`을 보고 맞춘다.
 - 하위 작업 삭제는 실제 삭제로 하고, 기록은 히스토리 `SUBTASK_DELETE`에 제목으로 남긴다.
+- 업무 영구 삭제는 되돌릴 수 없으므로, 이전 전 백업이 기존 소프트 삭제 업무의 유일한 사본이 된다. 백업 보관 기간을 정해 둔다.
 
 ### 9.4 단계별 작업 (커밋 단위)
 | 단계 | 커밋 | 완료 기준 |
@@ -745,6 +764,9 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | 회원가입·로그인 | 이름·이메일·비밀번호, 이메일 로그인, 대소문자 무시, 중복 금지 |
 | 이메일 인증 | 보류 (다른 사람 이메일로 가입할 수 있는 위험을 받아들임) |
 | 비밀번호 | 기존 변경 기능만 사용 (찾기·초기화 없음) |
+| 업무 상태 | 대기중·진행중·완료 3개 (보류·취소 제거). 보드 칸도 같은 3개 |
+| 진행하다 접는 업무 | 완료로 처리. 미완료 하위 작업이 있어도 확인 후 완료 가능 |
+| 업무 삭제 | 작성자·주인 모두 한 번도 진행된 적 없는 업무만. 업무·하위 작업·히스토리 영구 삭제, 서버 로그에만 기록 |
 
 ### 10.2 남은 결정 (제안값으로 작성함)
 | # | 질문 | 제안(기본값) |
@@ -754,12 +776,11 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | D3 | 초대할 때 수락 절차 | 없음 (바로 멤버) |
 | D4 | 주인이 퇴사·연락 두절이면 | 관리자가 없으므로 DB에서 직접 `spaces.owner_id`를 바꾼다(운영 절차로 문서화) |
 | D5 | 비밀번호를 잊으면 | 복구 수단 없음. DB에서 직접 초기화(운영 절차로 문서화). 필요하면 나중에 메일 발송 도입 |
-| D6 | 완료 칸(완료·취소) 보관 기간 | 14일 |
+| D6 | 완료 칸 보관 기간 | 14일 |
 | D7 | 최근 완료 집계에서 숨김 히스토리 | 세지 않음 |
 | D8 | 중요도 분석·업무량 기준 | 미완료만 |
 | D9 | 하위 작업이 모두 끝나면 | 상위 업무 자동 완료 |
-| D10 | 미완료 하위 작업이 남았는데 완료로 바꾸면 | 막고 안내 |
-| D11 | 취소 업무의 하위 작업 | 바꿀 수 없음 |
+| D10 | 미완료 하위 작업이 남았는데 완료로 바꾸면 | 확인 후 완료 (FR-SUB-11) |
 | D12 | 하위 작업 삭제 | 실제 삭제 + 히스토리 기록 |
 | D13 | 스페이스당 업무가 아주 많을 때 보드 상한 | 1차는 없음. 칸당 100건 넘으면 "더 보기" 검토 |
 | D14 | 테스트 코드 도입 | 이번에는 안 함. 11장 수동 시나리오 |
@@ -790,7 +811,9 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | T15 | A가 B 내보내기 | B는 다음 요청부터 403, B가 쓴 업무는 남고 "(나감)" 표시 |
 | T16 | A가 나가기 | `OWNER_CANNOT_LEAVE`. B에게 주인을 넘긴 뒤 나가기 성공 |
 | T17 | B(멤버)가 A가 쓴 업무 수정 | 성공, 히스토리에 B로 기록 |
-| T18 | B가 A가 쓴 대기중 업무 삭제 | 403. 주인은 성공 |
+| T18 | B가 A가 쓴, 한 번도 진행 안 된 대기중 업무 삭제 | 403. A(작성자)와 주인은 성공, 업무·하위 작업·히스토리 모두 DB에서 사라짐, 서버 로그에 1줄 |
+| T18-1 | 진행중으로 옮겼다가 다시 대기중으로 되돌린 업무 삭제 | 작성자·주인 모두 `TASK_NOT_DELETABLE`, 삭제 버튼 안 보임 |
+| T18-2 | 진행중·완료 업무 삭제 API 직접 호출 | `TASK_NOT_DELETABLE` |
 
 **데이터 이전**
 | # | 시나리오 | 기대 결과 |
@@ -807,22 +830,19 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | T32 | 나머지 2개 완료 | 100%, 완료 |
 | T33 | 완료 업무에 하위 작업 추가 | 75% (3/4), 진행중 |
 | T34 | 하위 작업 모두 삭제 | 진행도 `-` (완료 상태였으면 100) |
-| T35 | 보류 업무의 하위 작업 모두 완료 | 100%, 보류 그대로 |
+| T35 | 하위 작업 2/5인 진행중 업무를 완료로 변경 | 확인창 후 완료, 진행도 100, 남은 하위 작업 3개는 체크 안 된 채 남음 |
 | T36 | 다른 업무의 하위 작업 id로 수정 | 404 `SUBTASK_NOT_FOUND` |
 | T37 | 마감일을 사유 없이 변경 | `REASON_REQUIRED` (새 메시지) |
 
 **보드·요약**
 | # | 시나리오 | 기대 결과 |
 |---|---|---|
-| T40 | 보드 접속 | 현재 스페이스 업무만, 3칸, 개수 맞음 (보류는 진행 중, 취소는 완료 칸에 표시와 함께) |
-| T40-1 | 진행중 카드의 `⋯` 메뉴에서 보류 선택 | 진행 중 칸에 그대로, "보류" 표시, 히스토리 STATUS |
-| T40-2 | 보류 카드를 대기 칸으로 끌기 | 대기중으로 변경 |
-| T40-3 | 완료 칸의 취소 카드를 진행 중 칸으로 끌기 | 진행중으로 변경 |
+| T40 | 보드 접속 | 현재 스페이스 업무만, 3칸, 개수 맞음 |
 | T41 | 하위 작업 없는 진행중 업무를 완료로 끌기 | 완료 칸, 100%, 히스토리 2건 |
-| T42 | 하위 작업 2/5 업무를 완료로 끌기 | `SUBTASKS_NOT_DONE`, 원래 칸으로 |
+| T42 | 하위 작업 2/5 업무를 완료로 끌기 | 확인창. 취소하면 원래 칸, 확인하면 완료·100% |
 | T43 | 하위 작업 없는 완료 업무를 진행중으로 끌기 | 진행중, 진행도 `-` |
 | T44 | 15일 전에 완료된 업무 | 완료 칸에 없음, 업무 목록에는 있음 |
-| T45 | 삭제된 업무 | 보드·요약 건수·지연 목록에 없음. 최근 활동에 "(삭제됨)" |
+| T45 | 업무 삭제 후 보드·요약 | 건수·지연 목록·최근 활동 어디에도 없음 |
 | T46 | 업무 0건 스페이스 요약 | 모든 위젯 "업무가 없습니다.", 오류 없음 |
 | T47 | 최근 7일 카드 | 5.6 계산식대로 센 값과 같음 |
 | T48 | 제목에 `<script>`가 들어간 업무 | 모든 화면에서 글자로만 표시 |
