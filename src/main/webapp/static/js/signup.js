@@ -1,9 +1,3 @@
-// 팀 목록을 API에서 받아 선택 목록을 채운다
-api('GET', '/teams').then(teams => {
-    document.getElementById('team').innerHTML = '<option value="">팀 선택</option>'
-        + teams.map(t => `<option value="${t.code}">${esc(t.name)}</option>`).join('');
-}).catch(showError);
-
 document.getElementById('signupForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {

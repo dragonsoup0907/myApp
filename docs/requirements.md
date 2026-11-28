@@ -408,7 +408,7 @@ webapp
 | FR-WR-01 | 주간보고 카드: "이번 주에 완료한 업무를 모아 보고서로 만듭니다." 카드에는 이번 주 기간(`11/23(월) ~ 11/29(일)`), 완료 업무 수, 완료 업무 제목 목록(최대 5건 + "외 N건"), [주간보고 작성] 버튼을 보여 준다. | M |
 | FR-WR-02 | **이번 주** = 월요일 00:00 ~ 일요일 23:59:59 (서버 시간대 기준). | M |
 | FR-WR-03 | **이번 주에 완료한 업무** = 내가 담당자인 업무 중, 지금 상태가 완료이고, 마지막으로 완료로 바뀐 시각(히스토리 `field = STATUS`, `afterValue = 'DONE'` 중 가장 최근)이 그 주 안에 있는 업무. 완료했다가 다시 진행중으로 돌린 업무는 빠진다. 하위 작업이 모두 끝나 자동 완료된 업무도 포함(히스토리가 남으므로). | M |
-| FR-WR-12 | **다른 사람 업무 안의 내 하위 작업**: 업무 담당자가 내가 아니어도, 내가 담당자인 하위 작업을 이번 주에 완료했으면(지금 완료 상태 + 마지막 `SUBTASK_DONE` 히스토리가 그 주 안) 그 업무와 **내가 완료한 그 하위 작업**을 보고서에 넣는다. 업무가 아직 완료가 아니어도 넣는다. | M |
+| FR-WR-12 | **다른 사람 업무 안의 내 하위 작업**: 업무 담당자가 내가 아니어도, 내가 담당자인 하위 작업을 이번 주에 완료했으면(지금 완료 상태 + `subtasks.done_at`이 그 주 안) 그 업무와 **내가 완료한 그 하위 작업**을 보고서에 넣는다. 업무가 아직 완료가 아니어도 넣는다. | M |
 | FR-WR-04 | 범위 선택: [내 업무](기본, FR-WR-03 + FR-WR-12) / [스페이스 전체](담당자별로 묶고, 사람마다 같은 규칙 적용). | M |
 | FR-WR-05 | [주간보고 작성]을 누르면 보고서 창(`<dialog>`)을 띄우고, 아래 형식의 **글자(plain text)**를 편집 가능한 입력칸(`<textarea>`)에 채운다. 사용자가 고친 뒤 복사할 수 있다. | M |
 | FR-WR-06 | [복사] 버튼으로 입력칸 내용 전체를 클립보드에 복사하고 "복사했습니다." 안내를 2초 보여 준다. `navigator.clipboard.writeText`를 쓰고, 쓸 수 없으면(HTTP 접속 등 보안 연결이 아닌 경우) 입력칸을 선택한 뒤 `document.execCommand('copy')`로 복사한다. 둘 다 실패하면 "Ctrl+C로 복사해 주세요."와 함께 내용을 선택해 둔다. | M |
@@ -512,7 +512,7 @@ webapp
 | 메서드 · 주소 | 본문 → 응답 |
 |---|---|
 | `GET /api/spaces/{spaceId}/epics?keyword=` | → `[{ id, name, description, taskCount, doneCount }]` 이름순 |
-| `POST /api/spaces/{spaceId}/epics` | `{ name, description? }` → 201 `{ id }` |
+| `POST /api/spaces/{spaceId}/epics` | `{ name, description? }` → 201 `{ id, name, description, taskCount, doneCount }` (선택창에서 바로 고를 수 있게) |
 | `PATCH /api/epics/{epicId}` | `{ name?, description? }` → 200 |
 | `DELETE /api/epics/{epicId}` | → 204. 업무가 있으면 409 `EPIC_NOT_EMPTY` |
 
@@ -568,7 +568,7 @@ webapp
 }
 ```
 - `statusCounts` 3개 모두 포함(0건 포함). `weekly`는 주간보고 카드 표시용(이번 주, 내 업무). CONTENT 활동은 `beforeValue`/`afterValue`를 `null`로.
-- `activities`는 히스토리와 삭제 기록을 시간 내림차순으로 합친 처음 20건. 더 불러오기는 `GET /api/spaces/{spaceId}/summary/activities?before={마지막 createdAt}` → 다음 20건. 서비스에서 두 테이블을 각각 20건씩 읽어 합친 뒤 20건을 자른다. `taskStatus`는 업무의 현재 상태(배지용).
+- `activities`는 히스토리와 삭제 기록을 시간 내림차순으로 합친 처음 20건. 더 불러오기는 `GET /api/spaces/{spaceId}/summary/activities?before={마지막 createdAt}&beforeType={마지막 type}&beforeId={마지막 id}` → 다음 20건. 정렬 기준은 (시각, 종류, id) 내림차순이고, 같은 초에 여러 건이 있어도 빠지지 않도록 두 테이블을 각각 40건씩 읽어 합친 뒤 기준 항목보다 오래된 것만 20건 자른다. `taskStatus`는 업무의 현재 상태(배지용).
 - 날짜 묶음·상대 시간은 화면(JS)에서 `createdAt`으로 계산한다.
 
 ### 6.6-1 `GET /api/spaces/{spaceId}/weekly-report` — 주간보고 데이터
