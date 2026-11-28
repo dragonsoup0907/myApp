@@ -169,7 +169,7 @@ webapp
 | Issue | `Task` |
 | Sub-task | `Subtask` |
 | Status | `TaskStatus` (WAITING, IN_PROGRESS, DONE) — 보류·취소 제거 |
-| Delete work items | 영구 삭제(업무·하위 작업·히스토리). 한 번도 진행된 적 없는 업무만 |
+| Delete work items | 영구 삭제(업무·하위 작업·히스토리). 상태와 상관없이 작성자·주인이 삭제 (Jira 기본 동작과 같음: 권한만 보고 상태는 보지 않음) |
 | Priority | `Importance` (HIGH, MEDIUM, LOW) |
 | Assignee | `Task.writer` (작성자 = 담당자) |
 | Due date | `Task.dueDate`, `Task.dDay()` |
@@ -194,7 +194,7 @@ webapp
 | 스페이스 만들기 | - | O | O | O |
 | 스페이스 업무·보드·요약 보기 | - | X (403) | O | O |
 | 업무 등록·수정, 하위 작업, 보드 이동 | - | X | O | O |
-| 업무 삭제 (한 번도 진행된 적 없는 업무만) | - | X | 내가 쓴 업무 | 모든 업무 |
+| 업무 삭제 (상태 상관없음, 영구 삭제) | - | X | 내가 쓴 업무 | 모든 업무 |
 | 멤버 초대·내보내기 | - | X | X | O |
 | 스페이스 이름 변경, 주인 넘기기 | - | X | X | O |
 | 스페이스 나가기 | - | - | O | 주인을 넘긴 뒤에만 |
@@ -248,9 +248,9 @@ webapp
 | FR-TSK-01 | 업무는 스페이스 하나에 속한다. 등록할 때 현재 스페이스로 정하고 바꾸지 않는다. | M |
 | FR-TSK-02 | 업무 목록은 현재 스페이스의 업무만 보여 준다. 기존 검색(제목·작성자), 상태·중요도 필터, 수정일 내림차순, 10개씩 페이지는 그대로. | M |
 | FR-TSK-03 | 업무 상세·수정·하위 작업은 스페이스 멤버 누구나 할 수 있다. (기존: 작성자·관리자) | M |
-| FR-TSK-04 | 업무 삭제는 작성자와 스페이스 주인만 한다. 둘 다 **한 번도 진행된 적 없는 업무**만 삭제할 수 있다: 상태가 대기중이고, 상태 변경(STATUS) 히스토리가 한 건도 없는 업무. 그 외는 `TASK_NOT_DELETABLE`("한 번도 진행되지 않은 대기중 업무만 삭제할 수 있습니다."). (진행했다가 대기중으로 되돌린 업무를 지워 이력을 없애는 것을 막는다) | M |
+| FR-TSK-04 | 업무 삭제는 작성자와 스페이스 주인만 한다. 업무 상태(대기중·진행중·완료)와 상관없이 언제든 삭제할 수 있다. 다른 멤버는 403 `FORBIDDEN`. | M |
 | FR-TSK-08 | 삭제는 **영구 삭제**다. 업무, 하위 작업, 히스토리를 한 트랜잭션에서 모두 지운다. 소프트 삭제(`deleted_at`)는 없앤다. | M |
-| FR-TSK-09 | 삭제 버튼을 누르면 "히스토리까지 모두 지워지고 되돌릴 수 없습니다." 확인창을 띄운다. 삭제할 수 없는 업무에는 삭제 버튼을 보이지 않는다. | M |
+| FR-TSK-09 | 삭제 버튼을 누르면 경고 확인창을 띄운다: "이 업무를 삭제하면 업무 내용, 업무 히스토리 N건, 하위 작업 N건이 모두 삭제되며 되돌릴 수 없습니다. 삭제할까요?" (N은 현재 건수). 확인해야만 삭제 요청을 보낸다. 삭제 권한이 없는 사람(작성자·주인이 아닌 멤버)에게는 삭제 버튼을 보이지 않는다. | M |
 | FR-TSK-10 | 삭제하면 서버 로그(Logback)에 "누가, 언제, 어떤 업무(id, 스페이스 id, 제목)를 지웠는지" 한 줄 남긴다. DB에는 남기지 않는다. | M |
 | FR-TSK-11 | 업무 상태는 대기중·진행중·완료 3개다. 진행하다 접는 업무는 **완료**로 처리한다(별도 취소 상태 없음). | M |
 | FR-TSK-05 | 업무 목록에 [내 업무] 필터를 추가한다. | S |
@@ -400,7 +400,7 @@ webapp
 | `GET /api/tasks/mine` | 회원 | 새로 추가. 내 업무(모든 스페이스), `includeClosed`, `page` |
 | `GET /api/tasks/{taskId}` | 멤버 | 응답에 `space: { id, name }`, `subtasks: [{ id, title, done }]`, 작성자 `left`(나감 여부), 삭제 가능 여부 `deletable` 추가, `progress`는 `null` 가능 |
 | `PATCH /api/tasks/{taskId}` | 멤버 | 본문에서 `progress` 제거, `status`는 3개만. `INVALID_PROGRESS_STATUS` 제거 |
-| `DELETE /api/tasks/{taskId}` | 작성자·주인 | 한 번도 진행된 적 없는 업무만, 영구 삭제(FR-TSK-04, 08) |
+| `DELETE /api/tasks/{taskId}` | 작성자·주인 | 상태 상관없이 영구 삭제(FR-TSK-04, 08). 상세 응답의 `deletable` = 작성자이거나 주인 |
 | `POST /api/tasks/{taskId}/histories/{historyId}/delete-requests` | - | **삭제** |
 
 ### 6.4 하위 작업
@@ -592,14 +592,14 @@ webapp
 | `MemberRepository` | `findByEmployeeNo`, `existsByEmployeeNo`, `countByAdmin` 제거, `findByEmail` 추가 |
 | `TaskRepository` | `search`의 팀 조건을 스페이스 조건으로, 작성자 조건 추가. 보드·요약·내 업무 쿼리 추가 |
 | `TaskHistoryRepository` | 최근 활동, 최근 완료 업무 수 추가 |
-| `TaskService` | 팀·관리자 검사를 `SpaceAccess`로 교체, 하위 작업 함께 등록. 삭제: 작성자·주인 + 진행 이력 확인 → 하위 작업·히스토리·업무 순서로 영구 삭제 → 로그 한 줄 |
+| `TaskService` | 팀·관리자 검사를 `SpaceAccess`로 교체, 하위 작업 함께 등록. 삭제: 작성자·주인 확인 → 하위 작업·히스토리·업무 순서로 영구 삭제 → 로그 한 줄 |
 | `TaskStatus` | `ON_HOLD`, `CANCELED` 제거. 단 `common.js`의 `LABELS.status`에는 보류·취소 이름을 남긴다(옛 히스토리 "진행중 → 보류" 표시용) |
 | `HistoryAction` | `DELETE` 제거 |
-| `TaskHistoryRepository`, `SubtaskRepository` | 업무별 일괄 삭제(`@Modifying @Query("delete from ... where task.id = :taskId")`), 업무별 STATUS 히스토리 존재 확인 추가 |
+| `TaskHistoryRepository`, `SubtaskRepository` | 업무별 일괄 삭제(`@Modifying @Query("delete from ... where task.id = :taskId")`) |
 | `AuthService`, `MemberService` | 이메일 로그인, 가입 간소화, 이메일 변경 시 비밀번호 확인, `unlock()` 제거 |
 | `LoginCheckInterceptor` | `@AdminOnly` 검사 제거 |
 | `WebConfig` | 인터셉터 예외 경로에서 `/api/teams` 제거 |
-| `ErrorCode` | 추가: `SPACE_NOT_FOUND`, `ALREADY_SPACE_MEMBER`, `OWNER_CANNOT_LEAVE`, `NOT_SPACE_MEMBER`(주인 넘기기 대상), `SUBTASK_NOT_FOUND`. 제거: `INVALID_TEAM`, `SAME_TEAM`, `DUPLICATE_EMPLOYEE_NO`, `REQUEST_*`, `LAST_ADMIN`, `HISTORY_NOT_FOUND`, `INVALID_PROGRESS_STATUS`. 메시지 변경: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `REASON_REQUIRED`, `MEMBER_NOT_FOUND`(초대용 문구), `TASK_NOT_DELETABLE` |
+| `ErrorCode` | 추가: `SPACE_NOT_FOUND`, `ALREADY_SPACE_MEMBER`, `OWNER_CANNOT_LEAVE`, `NOT_SPACE_MEMBER`(주인 넘기기 대상), `SUBTASK_NOT_FOUND`. 제거: `INVALID_TEAM`, `SAME_TEAM`, `DUPLICATE_EMPLOYEE_NO`, `REQUEST_*`, `LAST_ADMIN`, `HISTORY_NOT_FOUND`, `INVALID_PROGRESS_STATUS`, `TASK_NOT_DELETABLE`. 메시지 변경: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `REASON_REQUIRED`, `MEMBER_NOT_FOUND`(초대용 문구) |
 | `SignupRequest`, `LoginRequest`, `UpdateProfileRequest` | 6.1 본문대로 |
 | `TaskCreateRequest`, `TaskUpdateRequest`, `TaskSearchCondition` | `subtasks` 추가, `progress` 제거, `mine` 추가 |
 | `TaskDetailResponse`, `TaskListResponse`, `MemberResponse` | 6.3, 6.1대로 |
@@ -766,7 +766,7 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | 비밀번호 | 기존 변경 기능만 사용 (찾기·초기화 없음) |
 | 업무 상태 | 대기중·진행중·완료 3개 (보류·취소 제거). 보드 칸도 같은 3개 |
 | 진행하다 접는 업무 | 완료로 처리. 미완료 하위 작업이 있어도 확인 후 완료 가능 |
-| 업무 삭제 | 작성자·주인 모두 한 번도 진행된 적 없는 업무만. 업무·하위 작업·히스토리 영구 삭제, 서버 로그에만 기록 |
+| 업무 삭제 | 작성자·주인이 상태 상관없이 삭제. 업무·하위 작업·히스토리 영구 삭제, 삭제 전 경고 확인창, 서버 로그에만 기록 |
 
 ### 10.2 남은 결정 (제안값으로 작성함)
 | # | 질문 | 제안(기본값) |
@@ -811,9 +811,9 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | T15 | A가 B 내보내기 | B는 다음 요청부터 403, B가 쓴 업무는 남고 "(나감)" 표시 |
 | T16 | A가 나가기 | `OWNER_CANNOT_LEAVE`. B에게 주인을 넘긴 뒤 나가기 성공 |
 | T17 | B(멤버)가 A가 쓴 업무 수정 | 성공, 히스토리에 B로 기록 |
-| T18 | B가 A가 쓴, 한 번도 진행 안 된 대기중 업무 삭제 | 403. A(작성자)와 주인은 성공, 업무·하위 작업·히스토리 모두 DB에서 사라짐, 서버 로그에 1줄 |
-| T18-1 | 진행중으로 옮겼다가 다시 대기중으로 되돌린 업무 삭제 | 작성자·주인 모두 `TASK_NOT_DELETABLE`, 삭제 버튼 안 보임 |
-| T18-2 | 진행중·완료 업무 삭제 API 직접 호출 | `TASK_NOT_DELETABLE` |
+| T18 | B(멤버)가 A가 쓴 업무 삭제 | 삭제 버튼 안 보임, API 직접 호출 시 403 |
+| T18-1 | A(작성자)가 히스토리 5건·하위 작업 3건인 진행중 업무 삭제 | 경고창에 "히스토리 5건, 하위 작업 3건" 표시. 취소하면 그대로, 확인하면 업무·하위 작업·히스토리 모두 DB에서 사라짐, 서버 로그에 1줄 |
+| T18-2 | 주인이 남이 쓴 완료 업무 삭제 | 성공 |
 
 **데이터 이전**
 | # | 시나리오 | 기대 결과 |
