@@ -290,7 +290,6 @@ webapp
 | FR-EPC-05 | 에픽 삭제는 **업무가 하나도 없을 때만** 된다(업무가 있으면 `EPIC_NOT_EMPTY` "업무를 다른 에픽으로 옮긴 뒤 삭제하세요."). 삭제하면 삭제 기록(종류 = 에픽)을 남긴다. | M |
 | FR-EPC-06 | 에픽을 누르면 [업무] 탭으로 바뀌고 에픽 필터가 그 에픽으로 걸린다(보기는 마지막에 쓴 보기). | M |
 | FR-EPC-07 | 업무 등록·수정 화면의 에픽 선택창에서 바로 새 에픽을 만들 수 있다(FR-PCK-14). 에픽이 하나도 없어도 이 방법으로 업무를 등록할 수 있다. | M |
-| FR-EPC-08 | 새 스페이스를 만들면 "기본" 에픽을 하나 자동으로 만든다(바로 업무를 등록할 수 있게). | S |
 
 ### 5.3-2 담당자 선택 · 에픽 선택 (화면 부품)
 
@@ -783,7 +782,7 @@ webapp
 | domain | `Epic` | 스페이스(`ManyToOne` LAZY), 이름, 설명, `createdAt`. `update(name, description)` |
 | domain | `DeletionLog`, `DeletionTarget`(enum `TASK`, `EPIC`) | 스페이스, 종류, 제목, 에픽 이름, 지운 사람, `deletedAt`. 수정 없음 |
 | repository | `SpaceRepository`, `SpaceMemberRepository`, `SubtaskRepository`, `EpicRepository`, `DeletionLogRepository` | |
-| service | `SpaceService` | 만들기(기본 에픽 함께)·초대·내보내기·나가기·주인 넘기기·영구 삭제(삭제 기록 → 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순) |
+| service | `SpaceService` | 만들기·초대·내보내기·나가기·주인 넘기기·영구 삭제(삭제 기록 → 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순) |
 | service | `EpicService` | 등록·검색·수정·삭제(업무 있으면 막음, 삭제 기록) |
 | service | `SpaceAccess` (`@Component`) | **권한 검사 한 곳**: `requireMember(spaceId, member)`, `requireOwner(spaceId, member)` |
 | service | `SubtaskService`, `BoardService`, `SummaryService`, `WeeklyReportService` | 주간보고: 주 범위 계산, 완료 업무·하위 작업 조회 |
@@ -888,6 +887,7 @@ public class SpaceAccess {
 | 회원가입·로그인 | 이름·이메일·비밀번호, 이메일 로그인, 대소문자 무시, 중복 금지 |
 | 주간보고 | 주 시작 월요일, 기본 범위 내 업무, 완료한 업무와 완료한 하위 작업만, 5.6 형식. 남의 업무 안에서 내가 완료한 하위 작업도 업무와 함께 넣음 |
 | 에픽 | 업무마다 필수. 주제라 담당자 없음. 등록·검색·수정·삭제 |
+| 기본 에픽 | 자동으로 만들지 않는다. 새 스페이스는 에픽이 없고, 첫 업무를 등록할 때 에픽 선택창에서 만든다 |
 | 담당자 | 업무·하위 작업 모두 필수, 기본값은 둘 다 작성자(만드는 사람), 멤버 누구나 수정. 담당자 선택은 검색형, 에픽 선택은 선택창(5.3-2) |
 | 나간 담당자 | 그대로 두고 "(나감)" 표시, 멤버 누구나 담당자 변경 |
 | 수정·삭제 권한 | 멤버 누구나 제한 없이. 수정은 히스토리, 삭제는 삭제 기록으로 추적 |
@@ -922,7 +922,6 @@ public class SpaceAccess {
 | D12 | 하위 작업 삭제 | 실제 삭제 + 히스토리 기록 |
 | D13 | 스페이스당 업무가 아주 많을 때 보드 상한 | 1차는 없음 |
 | D19 | 업무가 있는 에픽 삭제 | 막음 (업무를 옮긴 뒤 삭제) |
-| D20 | 새 스페이스의 기본 에픽 | "기본" 에픽 자동 생성 |
 | D21 | 에픽·담당자 | 1차에 넣음 |
 
 ---

@@ -11,7 +11,7 @@ const Epics = {
             return;
         }
         document.getElementById('epicRows').innerHTML = this.list.length === 0
-            ? '<tr><td colspan="4">에픽이 없습니다.</td></tr>'
+            ? '<tr><td colspan="4">에픽이 없습니다. [+ 새 에픽]이나 업무 등록 화면의 에픽 선택창에서 만들 수 있습니다.</td></tr>'
             : this.list.map((e, i) => `<tr>
                     <td><a href="#" data-open="${e.id}">${esc(e.name)}</a></td>
                     <td>${esc(e.description)}</td>

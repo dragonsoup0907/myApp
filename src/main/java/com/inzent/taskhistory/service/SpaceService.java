@@ -3,7 +3,6 @@ package com.inzent.taskhistory.service;
 import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.EmailNormalizer;
 import com.inzent.taskhistory.common.ErrorCode;
-import com.inzent.taskhistory.domain.Epic;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.domain.Space;
 import com.inzent.taskhistory.domain.SpaceMember;
@@ -25,9 +24,6 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class SpaceService {
-
-    // 새 스페이스에 자동으로 만드는 에픽 (바로 업무를 등록할 수 있게)
-    private static final String DEFAULT_EPIC_NAME = "기본";
 
     private final SpaceAccess spaceAccess;
     private final SpaceRepository spaceRepository;
@@ -63,13 +59,12 @@ public class SpaceService {
         return result;
     }
 
-    // 스페이스 만들기: 만든 사람이 주인이자 첫 멤버, 기본 에픽도 함께 만든다
+    // 스페이스 만들기: 만든 사람이 주인이자 첫 멤버. 에픽은 업무를 등록할 때 선택창에서 만든다
     @Transactional
     public Long create(Member loginMember, String name) {
         Member owner = findMember(loginMember.getId());
         Space space = spaceRepository.save(new Space(name, owner));
         spaceMemberRepository.save(new SpaceMember(space, owner));
-        epicRepository.save(new Epic(space, DEFAULT_EPIC_NAME, null));
         return space.getId();
     }
 
