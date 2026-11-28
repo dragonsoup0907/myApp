@@ -29,7 +29,7 @@ public class EpicService {
     private final MemberRepository memberRepository;
     private final DeletionLogRepository deletionLogRepository;
 
-    // 에픽 목록: 이름 검색, 이름순, 업무 수와 완료 업무 수
+    // 에픽 목록: 이름 검색, 이름순, 업무 수
     @Transactional(readOnly = true)
     public List<EpicResponse> list(Long spaceId, Member loginMember, String keyword) {
         spaceAccess.requireMember(spaceId, loginMember);
@@ -39,14 +39,12 @@ public class EpicService {
             keyword = null;
         }
 
-        // 에픽별 업무 수, 완료 업무 수를 한 번에 센다
+        // 에픽별 업무 수를 한 번에 센다
         Map<Long, Long> taskCounts = toMap(taskRepository.countByEpic(spaceId));
-        Map<Long, Long> doneCounts = toMap(taskRepository.countDoneByEpic(spaceId));
 
         List<EpicResponse> result = new ArrayList<>();
         for (Epic epic : epicRepository.search(spaceId, keyword)) {
-            result.add(EpicResponse.of(epic, taskCounts.getOrDefault(epic.getId(), 0L),
-                    doneCounts.getOrDefault(epic.getId(), 0L)));
+            result.add(EpicResponse.of(epic, taskCounts.getOrDefault(epic.getId(), 0L)));
         }
         return result;
     }
@@ -60,7 +58,7 @@ public class EpicService {
             throw new BusinessException(ErrorCode.DUPLICATE_EPIC_NAME);
         }
         Epic epic = epicRepository.save(new Epic(space, name, request.description()));
-        return EpicResponse.of(epic, 0, 0);
+        return EpicResponse.of(epic, 0);
     }
 
     // 에픽 수정

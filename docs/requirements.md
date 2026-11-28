@@ -284,7 +284,7 @@ webapp
 | ID | 요구사항 | 우선 |
 |---|---|---|
 | FR-EPC-01 | 에픽은 업무를 묶는 **주제**다. 스페이스 하나에 속하고, 이름(필수, 공백 불가, 최대 100자, 스페이스 안에서 중복 불가 `DUPLICATE_EPIC_NAME`)과 설명(선택, 최대 1000자)을 가진다. 담당자·상태·기간은 없다. | M |
-| FR-EPC-02 | 스페이스 화면의 [에픽] 탭(`/spaces/{spaceId}/epics`). 에픽마다 이름, 설명 한 줄, 업무 수, 진행률(완료 업무 ÷ 전체 업무, 막대 + `3/8`)을 보여 준다. 이름순. | M |
+| FR-EPC-02 | 스페이스 화면의 [에픽] 탭(`/spaces/{spaceId}/epics`). 에픽마다 이름, 설명 한 줄, 업무 수를 보여 준다(진행률은 보여 주지 않음). 이름순. | M |
 | FR-EPC-03 | 에픽 이름 검색(부분 일치). | M |
 | FR-EPC-04 | 에픽 등록·수정(이름, 설명). 멤버 누구나. 이름을 바꿔도 업무는 그대로 그 에픽에 속한다. | M |
 | FR-EPC-05 | 에픽 삭제는 **업무가 하나도 없을 때만** 된다(업무가 있으면 `EPIC_NOT_EMPTY` "업무를 다른 에픽으로 옮긴 뒤 삭제하세요."). 삭제하면 삭제 기록(종류 = 에픽)을 남긴다. | M |
@@ -511,8 +511,8 @@ webapp
 ### 6.4-1 에픽
 | 메서드 · 주소 | 본문 → 응답 |
 |---|---|
-| `GET /api/spaces/{spaceId}/epics?keyword=` | → `[{ id, name, description, taskCount, doneCount }]` 이름순 |
-| `POST /api/spaces/{spaceId}/epics` | `{ name, description? }` → 201 `{ id, name, description, taskCount, doneCount }` (선택창에서 바로 고를 수 있게) |
+| `GET /api/spaces/{spaceId}/epics?keyword=` | → `[{ id, name, description, taskCount }]` 이름순 |
+| `POST /api/spaces/{spaceId}/epics` | `{ name, description? }` → 201 `{ id, name, description, taskCount }` (선택창에서 바로 고를 수 있게) |
 | `PATCH /api/epics/{epicId}` | `{ name?, description? }` → 200 |
 | `DELETE /api/epics/{epicId}` | → 204. 업무가 있으면 409 `EPIC_NOT_EMPTY` |
 
@@ -737,8 +737,8 @@ webapp
 ### 7.8 에픽 (`/spaces/{id}/epics`)
 ```
 에픽                                  [검색어____] [+ 새 에픽]
-검색 개편      검색 화면과 API를 바꾼다      업무 8   [███░░░░ 3/8]   [수정] [삭제]
-기본           -                            업무 2   [██████ 2/2]    [수정] [삭제]
+검색 개편      검색 화면과 API를 바꾼다      업무 8   [수정] [삭제]
+기본           -                            업무 2   [수정] [삭제]
 ```
 
 ---
@@ -988,7 +988,7 @@ public class SpaceAccess {
 | T63 | 담당자 김철수를 스페이스에서 내보냄 | 업무·하위 작업에 "김철수(나감)", 담당자 선택 목록에는 김철수 없음 |
 | T64 | 업무 3건이 있는 에픽 삭제 | `EPIC_NOT_EMPTY`. 업무를 다른 에픽으로 옮긴 뒤 삭제 성공, 삭제 기록 1건 |
 | T65 | 같은 스페이스에 같은 이름 에픽 등록 | `DUPLICATE_EPIC_NAME` |
-| T66 | 에픽 화면 | 에픽별 업무 수·진행률, 이름 검색 동작 |
+| T66 | 에픽 화면 | 에픽별 업무 수, 이름 검색 동작 |
 | T41 | 하위 작업 없는 진행중 업무를 완료로 끌기 | 완료 칸, 100%, 히스토리 2건 |
 | T42 | 하위 작업 2/5 업무를 완료로 끌기 | 확인창. 취소하면 원래 칸, 확인하면 완료·100% |
 | T43 | 하위 작업 없는 완료 업무를 진행중으로 끌기 | 진행중, 진행도 `-` |

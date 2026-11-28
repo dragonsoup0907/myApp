@@ -11,19 +11,14 @@ const Epics = {
             return;
         }
         document.getElementById('epicRows').innerHTML = this.list.length === 0
-            ? '<tr><td colspan="5">에픽이 없습니다.</td></tr>'
-            : this.list.map((e, i) => {
-                const percent = e.taskCount === 0 ? 0 : Math.round(e.doneCount / e.taskCount * 100);
-                return `<tr>
+            ? '<tr><td colspan="4">에픽이 없습니다.</td></tr>'
+            : this.list.map((e, i) => `<tr>
                     <td><a href="#" data-open="${e.id}">${esc(e.name)}</a></td>
                     <td>${esc(e.description)}</td>
                     <td>${e.taskCount}</td>
-                    <td style="min-width:140px"><div class="bar"><span style="width:${percent}%"></span></div>
-                        <span class="muted">${e.doneCount}/${e.taskCount}</span></td>
                     <td><button type="button" data-edit="${i}">수정</button>
                         <button type="button" data-delete="${i}">삭제</button></td>
-                </tr>`;
-            }).join('');
+                </tr>`).join('');
     },
 
     async create() {

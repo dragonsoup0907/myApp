@@ -86,7 +86,7 @@
         <button type="button" id="epicCreate">+ 새 에픽</button>
     </div>
     <table>
-        <thead><tr><th>이름</th><th>설명</th><th>업무</th><th>진행률</th><th></th></tr></thead>
+        <thead><tr><th>이름</th><th>설명</th><th>업무 수</th><th></th></tr></thead>
         <tbody id="epicRows"></tbody>
     </table>
 </section>

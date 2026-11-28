@@ -141,15 +141,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
             """)
     List<IdCount> countByEpic(@Param("spaceId") Long spaceId);
 
-    // 에픽별 완료 업무 수
-    @Query("""
-            select new com.inzent.taskhistory.repository.IdCount(t.epic.id, count(t))
-            from Task t
-            where t.space.id = :spaceId and t.status = com.inzent.taskhistory.domain.TaskStatus.DONE
-            group by t.epic.id
-            """)
-    List<IdCount> countDoneByEpic(@Param("spaceId") Long spaceId);
-
     boolean existsByEpicId(Long epicId);
 
     long countBySpaceId(Long spaceId);
