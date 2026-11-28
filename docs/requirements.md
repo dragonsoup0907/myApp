@@ -1,38 +1,38 @@
-# 업무 보드 · 요약 기능 요구사항 명세서
+# 스페이스 · 보드 · 요약 · 하위 작업 요구사항 명세서
 
 | 항목 | 내용 |
 |---|---|
 | 대상 시스템 | taskhistory (업무 이력 관리) |
-| 추가 기능 | 업무 보드(Jira Board 방식), 프로젝트 요약(Jira Summary 방식), 하위 작업과 진행도 자동 계산(Jira Sub-task 방식) |
+| 변경 내용 | 팀을 **스페이스**로 대체(만든 사람이 이메일로 초대·내보내기), 이메일 로그인, 관리자·요청 기능 제거, 하위 작업과 진행도 자동 계산, 업무 보드(Jira Board 방식), 요약(Jira Summary 방식) |
 | 작성일 | 2026-11-28 |
-| 상태 | 초안 v2 (하위 작업·진행도 변경 반영. 10장 "결정 필요 사항" 확정 후 구현 시작) |
+| 상태 | 초안 v3 (스페이스 기준으로 다시 작성. 10.2 "남은 결정 사항" 확정 후 구현 시작) |
 
 ---
 
 ## 1. 목적과 범위
 
 ### 1.1 목적
-지금은 업무를 **표 목록**(10개씩 페이지)으로만 볼 수 있다. Jira의 두 기능을 이 앱 방식에 맞춰 추가한다.
-
-- **보드**: 진행상태별 칸에 업무 카드를 늘어놓고, 카드를 끌어 다른 칸에 놓으면 진행상태가 바뀐다.
-- **요약**: 팀 업무 현황(상태 분포, 중요도, 팀원별 업무량, 최근 활동, 마감 임박·지연)을 한 화면에서 본다.
-- **하위 작업**: 업무 아래에 하위 작업을 등록하고, 진행도는 직접 입력하지 않고 하위 작업 완료 비율로 계산한다.
+- **스페이스**: 팀을 없애고, 한 사람이 스페이스를 만들어 같이 일할 사람을 이메일로 초대한다. 업무는 스페이스에 속하고 스페이스 멤버만 본다. 여러 팀이 함께 하는 일도 스페이스 하나로 처리한다.
+- **회원 간소화**: 이름·이메일·비밀번호로 가입하고 이메일로 로그인한다. 권한을 주고받는 절차(관리자, 요청·승인)를 없앤다.
+- **하위 작업**: 업무 아래에 하위 작업을 두고, 진행도는 직접 입력하지 않고 하위 작업 완료 비율로 계산한다.
+- **보드**: 진행상태별 칸에 업무 카드를 늘어놓고 끌어서 상태를 바꾼다.
+- **요약**: 스페이스 업무 현황을 한 화면에서 본다.
 
 ### 1.2 범위
 | 포함 | 제외 |
 |---|---|
-| 상태 칸 보드 조회, 드래그로 상태 변경 | 스프린트, 백로그, 에픽 |
-| 하위 작업 등록·완료 체크·삭제, 진행도 자동 계산 | 하위 작업의 담당자·마감일·상태(하위 작업은 제목과 완료 여부만) |
-| 빠른 필터, 스윔레인(행 구분) | 칸 안에서 카드 순서를 직접 바꾸기(Rank) |
-| 팀 요약 대시보드 | 칸 추가·이름 변경 같은 보드 설정 화면 |
-| 기존 권한·히스토리 규칙 그대로 적용 | AI 요약(Atlassian Intelligence 방식, LLM 연동) |
-| | 실시간 갱신(WebSocket) |
+| 스페이스 만들기·이름 변경·주인 넘기기·나가기, 이메일로 초대, 내보내기 | 초대 수락 절차(초대하면 바로 멤버), 스페이스별 세부 권한 설정 |
+| 이메일 로그인, 이름·이메일·비밀번호 가입 | 이메일 인증(보류), 비밀번호 찾기(메일 발송) |
+| 하위 작업 등록·완료 체크·삭제, 진행도 자동 계산 | 하위 작업의 담당자·마감일·상태 |
+| 상태 칸 보드, 드래그로 상태 변경, 빠른 필터, 스윔레인 | 스프린트, 백로그, 에픽, 칸 안 순서 바꾸기(Rank) |
+| 스페이스 요약 대시보드 | AI 요약(LLM 연동), 실시간 갱신(WebSocket) |
+| **제거**: 팀, 사원번호, 시스템 관리자, 요청 기능 전체(관리자 권한·팀 변경·히스토리 삭제 요청), 계정 잠금 해제 화면 | |
 
 ### 1.3 반드시 지킬 원칙
-1. **기술 스택은 바꾸지 않는다.** 새 라이브러리를 추가하지 않는다(차트·드래그 라이브러리 포함).
-2. **DB 변경은 하위 작업에 필요한 만큼만 한다.** 보드·요약은 기존 칼럼만 쓴다. 하위 작업 때문에 테이블 1개 추가, `tasks.progress` NULL 허용 변경이 필요하다. `hbm2ddl.auto=validate`이므로 운영 DDL을 코드 배포 전에 먼저 실행한다(9.3 참고).
-3. **업무 변경 규칙은 `Task` 엔티티에만 둔다.** 보드에서 상태를 바꿔도 기존 `PATCH /api/tasks/{id}`를 호출하고, 하위 작업이 바뀌어도 진행도·상태 계산은 `Task` 메서드가 한다. 히스토리 기록도 같은 트랜잭션에서 남긴다.
-4. **권한 규칙은 업무 목록과 같다.** 일반 회원은 자기 팀, 관리자는 전체 팀. 수정은 작성자·관리자.
+1. **기술 스택은 바꾸지 않는다.** 새 라이브러리를 추가하지 않는다(차트·드래그·메일 라이브러리 포함).
+2. **DB 변경은 9.3에 적은 것만 한다.** `hbm2ddl.auto=validate`이므로 운영 DDL·데이터 이전 SQL을 코드 배포 직전에 실행한다.
+3. **업무 변경 규칙은 `Task` 엔티티에만 둔다.** 보드에서 상태를 바꿔도 `PATCH /api/tasks/{id}`를 호출하고, 하위 작업이 바뀌어도 진행도·상태 계산은 `Task` 메서드가 한다. 히스토리는 같은 트랜잭션에서 남긴다.
+4. **스페이스 권한 검사는 한 곳에 모은다.** "멤버인가", "주인인가"를 서비스마다 따로 쓰지 않는다(9.2).
 
 ---
 
@@ -45,9 +45,9 @@
 | 프레임워크 | Spring MVC 7 (Spring Boot 미사용, Boot BOM 4.1.3은 버전 관리만), `@EnableWebMvc` + Java Config |
 | 배포 | WAR (`ROOT.war`), 외부 Tomcat |
 | 화면 | JSP + JSTL, 순수 JavaScript (`fetch`, 템플릿 문자열), 라이브러리 없음 |
-| 데이터 | Spring Data JPA, Hibernate, HikariCP, MySQL |
+| 데이터 | Spring Data JPA, Hibernate, HikariCP, MySQL (`hbm2ddl.auto=validate`) |
 | JSON | Jackson 3 (`tools.jackson`) |
-| 검증·보안 | Hibernate Validator, BCrypt(spring-security-crypto), 세션 로그인 + `LoginCheckInterceptor`, `@AdminOnly` |
+| 검증·보안 | Hibernate Validator, BCrypt(spring-security-crypto), 세션 로그인 + `LoginCheckInterceptor` |
 | 로그 | Logback (Tomcat logs, 30일 보관) |
 | 테스트 | 테스트 코드 없음 |
 
@@ -55,8 +55,8 @@
 ```
 com.inzent.taskhistory
 ├── config            RootConfig, JpaConfig, WebConfig, WebAppInitializer
-├── common            ErrorCode, BusinessException, GlobalExceptionHandler, PageResponse, LoginCheckInterceptor, AdminOnly
-├── domain            엔티티 + enum (Task, TaskHistory, Member, Request, TaskStatus, Importance, Team ...)
+├── common            ErrorCode, BusinessException, GlobalExceptionHandler, PageResponse, LoginCheckInterceptor, PasswordPolicy
+├── domain            엔티티 + enum
 ├── repository        JpaRepository + @Query(JPQL)
 ├── service           @Service, @Transactional
 ├── dto.request       record (+ Bean Validation)
@@ -73,94 +73,133 @@ webapp
 | 항목 | 규칙 | 예시 위치 |
 |---|---|---|
 | 의존성 주입 | `@RequiredArgsConstructor` + `private final` 필드 | `TaskService` |
-| 엔티티 | `@Getter`, `@NoArgsConstructor(access = PROTECTED)`, setter 없음, 업무 규칙은 엔티티 메서드 | `Task.update()`, `Task.dDay()` |
-| DTO | `record`. 응답은 `static from(...)` / `of(...)`로 변환, 날짜는 `@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")` | `TaskListResponse` |
-| 조회 쿼리 | `@Query` JPQL 텍스트 블록, 선택 조건은 `(:값 is null or ...)` | `TaskRepository.search` |
+| 엔티티 | `@Getter`, `@NoArgsConstructor(access = PROTECTED)`, setter 없음, 업무 규칙은 엔티티 메서드, 연관관계는 `ManyToOne(LAZY)` 한쪽만 | `Task.update()`, `TaskHistory` |
+| Y/N 칼럼 | `@Convert(converter = YesNoConverter.class)` + `ENUM('Y','N')` | `TaskHistory.hidden` |
+| DTO | `record`. 응답은 `static from(...)` / `of(...)`, 날짜는 `@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")`, 묶음은 안쪽 record | `TaskDetailResponse` |
+| 조회 쿼리 | `@Query` JPQL 텍스트 블록, 선택 조건은 `(:값 is null or ...)`, 함께 쓰는 연관은 `join fetch` | `TaskRepository.search` |
 | 반복 | 스트림보다 `for` + `new ArrayList<>()` | `TaskService.list` |
 | 서비스 | 조회는 `@Transactional(readOnly = true)`, 없으면 `orElse(null)` 후 `BusinessException(ErrorCode.X)` | `TaskService.findTask` |
-| 컨트롤러 | 로그인 회원은 `@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember` | `TaskApiController` |
-| 오류 | `ErrorCode` enum에 추가, 메시지는 사용자용 한국어 문장 | `ErrorCode` |
-| JS | `api()`, `showError()`, `esc()`, `label()`, `fmt()` 공통 함수 사용, 화면별 JS 파일 1개, 사용자 값은 항상 `esc()` | `task-list.js` |
+| 컨트롤러 | 로그인 회원은 `@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember`, 메서드 위에 `// 기능 (권한)` | `TaskApiController` |
+| 오류 | `ErrorCode` enum, 메시지는 사용자용 한국어 문장 | `ErrorCode` |
+| JS | `api()`, `showError()`, `esc()`, `label()`, `fmt()` 공통 함수, 화면별 JS 1개, 사용자 값은 항상 `esc()` | `task-list.js` |
 | JSP | `head.jsp`, `nav.jsp` include, 화면 JS는 `<body>` 끝에서 로드 | `tasks/list.jsp` |
 | 커밋 | `- 기능 설명` 형식의 한국어 한 줄 | `git log` |
 
 ### 2.4 주석 스타일
-- 한국어 `//` 한 줄 주석. **무엇을/왜** 하는지 짧게 적는다. 예: `// 관리자는 전체 팀(null), 일반 회원은 자기 팀만`
+- 한국어 `//` 한 줄 주석. **무엇을/왜** 하는지 짧게. 예: `// 관리자는 전체 팀(null), 일반 회원은 자기 팀만`
 - 메서드 위에 기능 이름 한 줄. 예: `// 업무 목록`, `// 업무 삭제 (소프트 삭제)`
-- 긴 메서드 안에서는 단계 번호. 예: `// 1. 데이터 정합성 맞추기`, `// 2. ...`
+- 긴 메서드 안에서는 단계 번호. 예: `// 1. 데이터 정합성 맞추기`
 - 경우 나누기는 조건 위에 한 줄. 예: `// 완료로 바꾸고 진행도를 수정안한 경우 - 진행도 100으로 변경`
-- Javadoc(`/** */`)은 설명이 두 줄 이상 필요한 복잡한 메서드에만 쓴다 (`Task.update`).
+- Javadoc(`/** */`)은 설명이 두 줄 이상 필요한 복잡한 메서드에만 (`Task.update`).
 - 설정·어노테이션 옆에는 끝 주석. 예: `@EnableTransactionManagement // @Transactional 동작`
 - JSP·XML은 `<!-- -->`, JS도 같은 한국어 한 줄 주석.
 - **요구사항 번호(FR-xx 등)는 코드 주석에 쓰지 않는다** (커밋 `70dd126`에서 제거한 규칙).
+
+### 2.5 지금 회원·권한 구조 (바뀌기 전)
+- 회원가입: 사원번호, 비밀번호, 이름, 이메일, 팀. 로그인은 사원번호.
+- 권한: 같은 팀이면 업무 보기, 수정·삭제는 작성자·관리자(`is_admin`). 관리자는 전체 팀을 본다.
+- 요청: 관리자 권한 부여·해제, 팀 변경, 히스토리 삭제 → 관리자가 승인·거절.
+- 첫 관리자를 만드는 기능은 없다(DB에서 직접 `is_admin='Y'`).
+- 업무의 팀은 등록 시점에 고정이라, 팀을 옮긴 작성자는 자기 업무를 볼 수 없게 된다.
 
 ---
 
 ## 3. Jira 기능 분석
 
+> 3.1~3.3은 Jira에 대한 기존 지식으로 정리했고, 3.4는 Atlassian 공식 문서로 확인했다(출처는 3.6).
+
 ### 3.1 Jira 보드 (Kanban / Scrum Board)
 | Jira 기능 | 설명 | 이 앱에 적용 |
 |---|---|---|
-| 칸(Column) | 칸 하나가 하나 이상의 상태에 연결. 카드를 옮기면 상태 전환(Transition) | **적용.** 칸 = `TaskStatus` 5개, 고정 |
-| 카드 | 키, 요약, 담당자 아바타, 우선순위 아이콘, 기한, 라벨 등 | **적용.** 제목, 작성자, 중요도, 진행도, 마감일·D-day |
-| 드래그 앤 드롭 | 전환 화면(Transition screen)이 있으면 옮길 때 입력창이 뜸 | **적용.** 입력창 없이 바로 이동, 막히는 이동은 오류 안내 (5.2) |
+| 칸(Column) | 칸 하나가 하나 이상의 상태에 연결. 카드를 옮기면 상태 전환 | **적용.** 칸 = `TaskStatus` 5개, 고정 |
+| 카드 | 키, 요약, 담당자, 우선순위, 기한 등 | **적용.** 제목, 작성자, 중요도, 진행도·하위 작업 수, 마감일·D-day |
+| 드래그 앤 드롭 | 전환 화면이 있으면 옮길 때 입력창이 뜸 | **적용.** 입력창 없이 바로 이동, 막히는 이동은 오류 안내 |
 | 칸별 개수 / WIP 제한 | 칸 머리에 개수, 제한 초과 시 빨간 표시 | 개수는 **적용**, WIP 제한은 선택(Could) |
-| 스윔레인 | 담당자, 에픽, 우선순위, 쿼리별로 가로 줄 구분 | **적용.** 없음 / 작성자 / 중요도 |
-| 빠른 필터 | "내 이슈만", "최근 업데이트" 등 버튼 토글 | **적용.** 내 업무, 마감 임박, 지연, 중요도, 검색어 |
-| 완료 칸 숨김 | Kanban은 기본적으로 오래된 완료 이슈를 보드에서 숨김(기본 2주) | **적용.** 완료·취소는 최근 14일 수정분만 |
-| 하위 작업 / 진행률 | 하위 작업 완료 비율로 상위 진행률 표시 | **적용.** 3.4, 5.4 |
-| 칸 안 순서(Rank) | 끌어서 우선순위 순서 지정 | **제외.** 순서 칼럼이 없음. 중요도 → 마감일 순 고정 정렬 |
+| 스윔레인 | 담당자, 에픽, 우선순위별 가로 줄 | **적용.** 없음 / 작성자 / 중요도 |
+| 빠른 필터 | "내 이슈만" 등 토글 | **적용.** 내 업무, 마감 임박, 지연, 중요도, 검색어 |
+| 완료 칸 숨김 | Kanban은 오래된 완료 이슈를 보드에서 숨김 | **적용.** 완료·취소는 최근 14일 수정분만 |
+| 칸 안 순서(Rank) | 끌어서 순서 지정 | **제외.** 중요도 → 마감일 순 고정 정렬 |
 | 백로그·스프린트 | Scrum 전용 | **제외** |
-| 카드 상세 패널 | 카드 클릭 시 오른쪽 패널 | 기존 업무 상세 화면으로 이동 |
 
 ### 3.2 Jira 요약 (Summary 탭)
 | Jira 위젯 | 설명 | 이 앱에 적용 |
 |---|---|---|
-| 최근 7일 카드 4개 | 완료 / 업데이트 / 생성 / 마감 예정 건수 | **적용** (계산식 5.3) |
-| 상태 개요(Status overview) | 상태별 도넛 차트, 가운데 전체 건수 | **적용.** CSS `conic-gradient` 도넛 |
-| 최근 활동(Recent activity) | 누가 무엇을 언제 바꿨는지 피드 | **적용.** `TaskHistory` 활용 |
-| 우선순위 분석(Priority breakdown) | 우선순위별 막대 | **적용.** 중요도(상/중/하) 막대 |
-| 작업 유형(Types of work) | 이슈 유형 비율 | **제외.** 업무 유형 개념 없음 |
-| 팀 업무량(Team workload) | 담당자별 할당 비율 | **적용.** 작성자(=담당자)별 미완료 업무 비율 |
-| Epic 진행률 | 에픽별 진행 막대 | **대체.** "지연 업무 목록"으로 바꿈 |
+| 최근 7일 카드 4개 | 완료 / 업데이트 / 생성 / 마감 예정 건수 | **적용** |
+| 상태 개요 | 상태별 도넛 차트 | **적용.** CSS `conic-gradient` 도넛 |
+| 최근 활동 | 누가 무엇을 언제 바꿨는지 | **적용.** `TaskHistory` |
+| 우선순위 분석 | 우선순위별 막대 | **적용.** 중요도 막대 |
+| 작업 유형 | 이슈 유형 비율 | **제외.** 업무 유형 개념 없음 |
+| 팀 업무량 | 담당자별 비율 | **적용.** 작성자별 미완료 업무 비율 |
+| Epic 진행률 | 에픽별 진행 막대 | **대체.** 지연 업무 목록 |
 
-> 참고: Jira에는 이슈 내용을 AI로 요약하는 기능도 있으나, LLM 연동은 새 외부 의존성이 필요하므로 이번 범위에서 제외한다.
+### 3.3 Jira 하위 작업과 진행도
+| 항목 | Jira | 현재 앱 | 변경 후 |
+|---|---|---|---|
+| 진행도 입력 | 직접 입력하는 % 칸 없음 | 0~100 직접 입력 | **직접 입력 없음** |
+| 진행도 계산 | 하위 작업 중 완료 비율 | 입력값 그대로 | 하위 작업 있음: 완료 비율 / 없음: 진행도 없음, 완료면 100 |
+| 하위 작업 | 각자 상태·담당자 있음 | 없음 | 제목 + 완료 여부만 |
+| 하위 작업이 모두 끝나면 | 상위 상태는 그대로 (자동화 규칙 필요) | - | 상위 업무 **자동 완료** (현재 앱의 "진행도 100이면 완료" 규칙을 이어감) |
 
-### 3.3 이 앱과 Jira 개념 대응
-| Jira | taskhistory |
+### 3.4 Jira 권한 구조
+**접근 수준 (팀 관리형 스페이스)**
+| 수준 | 보기 | 등록·수정 |
+|---|---|---|
+| Open | 사이트 사용자 누구나 | 누구나 (Member 역할) |
+| Limited | 누구나 보기·댓글 | 못 함 (Viewer 역할) |
+| Private | Jira 관리자와 추가된 사람만 | 추가된 사람만 |
+
+- 회사 관리형 프로젝트는 "보기", "이슈 등록" 같은 권한을 권한 묶음(Permission scheme)으로 그룹·프로젝트 역할·개인에게 준다.
+
+**관리자 단계**
+| 관리자 | 하는 일 | 누가 되나 |
+|---|---|---|
+| 조직 관리자 | 최상위 관리자. 사이트 관리자 지정·해제 | 조직을 처음 만든 사람이 자동으로 된다 |
+| 사이트 관리자 | 사이트 사용자·앱 관리 | 조직 관리자가 지정 |
+| Jira 관리자 | Jira 설정, 권한 묶음 | `jira-admins` 그룹에 추가 |
+| 스페이스(프로젝트) 관리자 | 접근 수준, 멤버, 역할 | 스페이스 역할로 지정 |
+
+**이 앱에 적용**: Private 스페이스 방식만 쓴다. 스페이스를 만든 사람이 곧 스페이스 관리자이고, 그 위의 관리자 단계(조직·사이트·Jira 관리자)는 두지 않는다. 권한을 요청하고 승인받는 절차도 Jira처럼 없다.
+
+### 3.5 개념 대응
+| Jira | taskhistory (변경 후) |
 |---|---|
-| Project / Board | Team (일반 회원은 자기 팀, 관리자는 팀 선택 또는 전체) |
-| Issue | Task |
+| Space / Project | `Space` |
+| Space admin | 스페이스 주인 (만든 사람, 넘길 수 있음) |
+| Space member | `SpaceMember` |
+| Issue | `Task` |
+| Sub-task | `Subtask` |
 | Status | `TaskStatus` (WAITING, IN_PROGRESS, ON_HOLD, DONE, CANCELED) |
 | Priority | `Importance` (HIGH, MEDIUM, LOW) |
 | Assignee | `Task.writer` (작성자 = 담당자) |
 | Due date | `Task.dueDate`, `Task.dDay()` |
-| Activity / History | `TaskHistory` (숨김 제외) |
-| Sub-task / Child work item | `Subtask` (새로 추가, 제목 + 완료 여부) |
-| Progress (하위 작업 완료 비율) | `Task.progress` (직접 입력 → 자동 계산으로 변경) |
+| History | `TaskHistory` |
 
-### 3.4 진행도 방식 차이 (Jira 하위 작업)
-| 항목 | Jira | 현재 앱 | 변경 후 |
-|---|---|---|---|
-| 진행도 입력 | 직접 입력하는 % 칸 없음 | 사용자가 0~100 직접 입력 | **직접 입력 없음** |
-| 진행도 계산 | 하위 작업 중 완료된 비율 | 입력값 그대로 | 하위 작업 있음: 완료 비율 / 없음: 진행도 없음, 완료 상태면 100 |
-| 하위 작업 | 상위 업무 아래 등록, 각자 상태·담당자 있음 | 없음 | 제목 + 완료 여부만 |
-| 하위 작업이 모두 끝나면 | 상위 상태는 그대로 (자동화 규칙을 따로 만들어야 바뀜) | - | 상위 업무를 **자동으로 완료** (현재 앱의 "진행도 100이면 완료" 규칙을 이어감) |
-
-> 이 표의 Jira 동작은 공식 문서로 다시 확인하지 않은 내용이다.
+### 3.6 출처 (3.4)
+- [Manage how people and agents access your team-managed space](https://support.atlassian.com/jira-software-cloud/docs/manage-how-people-access-your-team-managed-project/)
+- [Team-managed space permissions](https://support.atlassian.com/jira-software-cloud/docs/next-gen-permissions/)
+- [JIRA Permissions General Overview](https://support.atlassian.com/jira/kb/jira-permissions-general-overview/)
+- [What are the different types of admin roles?](https://support.atlassian.com/user-management/docs/what-are-the-different-types-of-admin-roles/)
+- [Create an Atlassian organization](https://support.atlassian.com/organization-administration/docs/get-started-with-an-atlassian-organization/)
 
 ---
 
 ## 4. 사용자와 권한
 
-| 기능 | 비회원 | 회원 | 관리자 |
-|---|---|---|---|
-| 보드·요약 화면 보기 | 로그인 화면으로 이동 | 자기 팀만 | 팀 선택, 기본값 전체 |
-| 카드 옮기기 (상태 변경) | - | 자기가 작성한 업무만 | 모든 업무 |
-| 카드 클릭 → 업무 상세 | - | 같은 팀 업무 | 모든 업무 |
+시스템 관리자는 없다. 권한은 **스페이스마다** 정해진다.
 
-- 회원이 `team` 파라미터로 다른 팀을 요청하면 무시하고 자기 팀으로 조회한다 (업무 목록과 같은 방식: 서버가 팀을 정함).
-- 업무의 팀은 등록 시점에 고정이므로(`Task.team`, `updatable = false`) 팀을 옮긴 회원의 이전 업무는 이전 팀 보드에 남는다. 이는 의도된 동작이다.
+| 기능 | 비회원 | 스페이스 밖 회원 | 스페이스 멤버 | 스페이스 주인 |
+|---|---|---|---|---|
+| 회원가입·로그인 | O | - | - | - |
+| 스페이스 만들기 | - | O | O | O |
+| 스페이스 업무·보드·요약 보기 | - | X (403) | O | O |
+| 업무 등록·수정, 하위 작업, 보드 이동 | - | X | O | O |
+| 업무 삭제 | - | X | 내가 쓴 업무, 대기중일 때만 | 언제든 |
+| 멤버 초대·내보내기 | - | X | X | O |
+| 스페이스 이름 변경, 주인 넘기기 | - | X | X | O |
+| 스페이스 나가기 | - | - | O | 주인을 넘긴 뒤에만 |
+
+- 주인도 멤버 목록에 들어 있다(멤버 테이블에 주인 행이 있음).
+- 스페이스 밖 회원이 업무 주소를 직접 열면 403 `FORBIDDEN`.
 
 ---
 
@@ -168,72 +207,50 @@ webapp
 
 우선순위: **M**(Must, 1차 필수) / **S**(Should, 1차 권장) / **C**(Could, 여유 있을 때)
 
-### 5.1 보드 조회
+### 5.1 회원
 
 | ID | 요구사항 | 우선 |
 |---|---|---|
-| FR-BRD-01 | 메뉴에 "보드"를 추가하고 `/board` 화면을 제공한다. | M |
-| FR-BRD-02 | 칸은 대기중 → 진행중 → 보류 → 완료 → 취소 순서로 5개 고정이다. | M |
-| FR-BRD-03 | 칸 머리에 상태 이름과 카드 개수를 표시한다. | M |
-| FR-BRD-04 | 카드에 제목, 작성자 이름, 중요도(상/중/하), 진행도, 마감일, D-day를 표시한다. 하위 작업이 있으면 "하위 작업 2/5"와 진행도 막대를, 없으면 진행도를 표시하지 않는다(완료 칸은 100%). D-day가 `delay`면 기존 `.delay` 스타일(빨간 굵은 글씨)을 쓴다. | M |
-| FR-BRD-05 | 삭제된 업무(`deletedAt` 있음)는 표시하지 않는다. | M |
-| FR-BRD-06 | 완료·취소 칸은 최근 14일 안에 수정된 업무만 보여 준다. 칸 아래에 "그 이전 업무는 업무 목록에서 확인" 안내와 목록 링크를 둔다. | M |
-| FR-BRD-07 | 칸 안 카드는 중요도(상→하), 마감일(빠른 순), 수정일(최신 순) 순서로 정렬한다. | M |
-| FR-BRD-08 | 카드를 누르면 업무 상세(`/tasks/{id}`)로 이동한다. | M |
-| FR-BRD-09 | 관리자는 팀 선택 상자(전체 + 팀 8개, `/api/teams` 사용)로 보드를 바꿔 볼 수 있다. 회원에게는 팀 선택 상자를 보이지 않는다. | M |
-| FR-BRD-10 | 빠른 필터: [내 업무] [마감 임박(D-3 이내)] [지연] 토글 버튼과 중요도 선택, 제목 검색어 입력. 여러 필터는 AND로 적용한다. | S |
-| FR-BRD-11 | 스윔레인 선택: 없음(기본) / 작성자별 / 중요도별. 가로 줄마다 이름과 건수를 표시한다. | S |
-| FR-BRD-12 | 마지막으로 고른 필터·스윔레인은 브라우저 `localStorage`에 저장하고 다음 방문 때 복원한다. 저장 실패는 무시한다. | C |
-| FR-BRD-13 | 칸별 WIP 제한(예: 진행중 5건)을 넘으면 칸 머리를 빨간색으로 표시한다. 제한 값은 JS 상수로 둔다. | C |
-| FR-BRD-14 | 업무가 하나도 없으면 칸마다 "업무가 없습니다."를 표시한다. | M |
+| FR-MEM-01 | 회원가입은 이름(필수, 최대 50자), 이메일(필수, 이메일 형식, 최대 255자), 비밀번호(기존 `PasswordPolicy`)만 받는다. 사원번호·팀 입력을 없앤다. | M |
+| FR-MEM-02 | 로그인은 이메일 + 비밀번호로 한다. 실패 메시지는 "이메일 또는 비밀번호가 일치하지 않습니다." | M |
+| FR-MEM-03 | 이메일은 저장·비교하기 전에 앞뒤 공백을 지우고 소문자로 바꾼다(가입, 로그인, 이메일 변경, 초대). `Hong@a.com`과 `hong@a.com`은 같은 이메일이다. | M |
+| FR-MEM-04 | 이메일은 중복될 수 없다(`DUPLICATE_EMAIL`). | M |
+| FR-MEM-05 | 마이페이지에서 이름을 바꿀 수 있다. 이메일을 바꿀 때는 현재 비밀번호를 함께 받는다(틀리면 `INVALID_CURRENT_PASSWORD`). | M |
+| FR-MEM-06 | 비밀번호 변경은 기존 기능(현재 비밀번호 확인 후 변경)을 그대로 쓴다. | M |
+| FR-MEM-07 | 로그인 5회 실패 시 15분 잠금은 그대로 둔다. 관리자 잠금 해제는 없어지므로 15분 뒤 자동 해제만 있다. 잠금 메시지를 "15분 후 자동으로 해제됩니다."로 바꾼다. | M |
+| FR-MEM-08 | 마이페이지의 권한 요청, 팀 변경 요청, 요청 내역을 없앤다. | M |
+| FR-MEM-09 | 로그인 후 첫 화면은 스페이스 목록(`/spaces`)이다. | M |
 
-### 5.2 보드에서 상태 변경 (드래그 앤 드롭)
+### 5.2 스페이스
 
 | ID | 요구사항 | 우선 |
 |---|---|---|
-| FR-BRD-20 | 작성자·관리자가 옮길 수 있는 카드만 끌 수 있다(`movable=true`). 나머지 카드는 끌 수 없고 커서도 기본 모양이다. | M |
-| FR-BRD-21 | HTML5 기본 Drag and Drop API로 구현한다(라이브러리 없음). 끌고 있는 동안 놓을 수 있는 칸을 강조한다. | M |
-| FR-BRD-22 | 카드를 다른 칸에 놓으면 기존 `PATCH /api/tasks/{id}`를 호출한다. 새 상태 변경 API는 만들지 않는다. | M |
-| FR-BRD-23 | 입력이 필요 없는 이동은 확인창 없이 바로 바꾼다(아래 표). | M |
-| FR-BRD-24 | 진행도를 직접 입력하지 않으므로 이동할 때 입력창은 없다. 막히는 이동은 아래 표대로 오류 메시지를 보여 준다. | M |
-| FR-BRD-25 | 서버 오류(권한, 규칙 위반, 없음)는 `showError()`로 보여 주고 카드를 원래 칸으로 되돌린다. | M |
-| FR-BRD-26 | 성공하면 보드를 다시 불러와 개수·정렬·D-day를 서버 값으로 맞춘다. | M |
-| FR-BRD-27 | 같은 칸에 놓으면 아무 요청도 보내지 않는다. | M |
-| FR-BRD-28 | 상태 변경은 기존 히스토리 규칙대로 `TaskHistory`에 남는다(STATUS, 자동으로 바뀐 PROGRESS 포함). | M |
+| FR-SPC-01 | 회원은 누구나 스페이스를 만들 수 있다. 이름(필수, 공백 불가, 최대 100자). 만든 사람이 주인이 되고 멤버에도 들어간다. | M |
+| FR-SPC-02 | 스페이스 목록 화면에 내가 멤버인 스페이스를 이름·주인·멤버 수와 함께 보여 준다. 스페이스가 없으면 "스페이스를 만들어 보세요"와 만들기 버튼을 보여 준다. | M |
+| FR-SPC-03 | 주인은 이메일로 회원을 초대한다. 초대하면 수락 절차 없이 바로 멤버가 된다. | M |
+| FR-SPC-04 | 가입하지 않은 이메일이면 `MEMBER_NOT_FOUND`("가입하지 않은 이메일입니다."), 이미 멤버면 `ALREADY_SPACE_MEMBER`. | M |
+| FR-SPC-05 | 주인은 멤버를 내보낼 수 있다. 자기 자신(주인)은 내보낼 수 없다(`OWNER_CANNOT_LEAVE`). | M |
+| FR-SPC-06 | 멤버는 스스로 나갈 수 있다. 주인은 주인을 넘긴 뒤에만 나갈 수 있다(`OWNER_CANNOT_LEAVE`). | M |
+| FR-SPC-07 | 주인은 다른 멤버에게 주인을 넘길 수 있다. 멤버가 아닌 회원에게는 넘길 수 없다. | M |
+| FR-SPC-08 | 주인은 스페이스 이름을 바꿀 수 있다. | M |
+| FR-SPC-09 | 멤버 목록에 이름·이메일·주인 표시를 보여 준다(동명이인 구분). 주인에게만 내보내기 버튼을 보여 준다. | M |
+| FR-SPC-10 | 내보낸 사람·나간 사람이 쓴 업무는 스페이스에 그대로 남고, 남은 멤버가 이어서 수정한다. 작성자 이름 옆에 "(나감)"을 표시한다. | M |
+| FR-SPC-11 | 내보내진 사람은 그 순간부터 스페이스와 업무를 볼 수 없다(다음 요청부터 403). | M |
+| FR-SPC-12 | 메뉴에 현재 스페이스 이름과 스페이스 바꾸기 선택 상자를 둔다. 스페이스 안 메뉴는 [업무 목록] [보드] [요약] [멤버]. | M |
+| FR-SPC-13 | 주인은 스페이스를 삭제(숨김)할 수 있다. 삭제된 스페이스는 모든 멤버의 목록에서 사라진다. | S |
+| FR-SPC-14 | 마지막으로 연 스페이스를 기억해 로그인 후 그 스페이스로 바로 간다(`localStorage`, 실패는 무시). | C |
 
-**이동별 처리 (5.4 진행도 규칙에서 도출)** — 보내는 값은 모두 `{status}` 하나
-
-| 출발 → 도착 | 하위 작업 없음 | 하위 작업 있음 |
-|---|---|---|
-| 아무 칸 → 완료 | 이동, 진행도 100 | 모두 완료면 이동. **미완료가 남으면 막음** (`SUBTASKS_NOT_DONE`) |
-| 완료 → 완료 외 칸 | 이동, 진행도 없음으로 | 이동, 진행도는 완료 비율 그대로 |
-| 그 외 이동 | 이동 | 이동 |
-
-### 5.3 요약
+### 5.3 업무 (권한 기준 변경)
 
 | ID | 요구사항 | 우선 |
 |---|---|---|
-| FR-SUM-01 | 메뉴에 "요약"을 추가하고 `/summary` 화면을 제공한다. 팀 범위·관리자 팀 선택은 보드와 같다(FR-BRD-09). | M |
-| FR-SUM-02 | **최근 7일 카드 4개**를 표시한다. 각 카드는 누르면 해당 조건의 업무 목록으로 이동할 수 있으면 좋다(C). | M |
-| FR-SUM-03 | **상태 개요**: 상태별 건수 도넛 차트(CSS `conic-gradient`)와 범례, 가운데에 전체 건수. | M |
-| FR-SUM-04 | **중요도 분석**: 미완료 업무(대기중·진행중·보류)의 상/중/하 건수 가로 막대. | M |
-| FR-SUM-05 | **팀 업무량**: 작성자별 미완료 업무 건수와 비율(%) 막대. 건수 많은 순. | M |
-| FR-SUM-06 | **최근 활동**: 최근 히스토리 20건(숨김 제외). "시각 · 변경자 · 업무 제목 · 변경 내용" 한 줄. 변경 내용 문구는 업무 상세 히스토리와 같다(`진행상태: 진행중 → 완료`). 업무 내용(CONTENT) 변경은 "업무 내용 수정"만 표시. | M |
-| FR-SUM-07 | 최근 활동에서 삭제되지 않은 업무는 제목에 상세 링크를 걸고, 삭제된 업무는 링크 없이 "(삭제됨)"을 붙인다. | M |
-| FR-SUM-08 | **지연 업무**: 마감일이 지났고 완료·취소가 아닌 업무를 마감일 오래된 순으로 최대 10건, 제목·작성자·마감일·지연 일수 표시. | S |
-| FR-SUM-09 | 조회 기간 선택(7 / 14 / 30일). 기본 7일. | C |
-| FR-SUM-10 | 업무가 하나도 없으면 각 위젯에 "업무가 없습니다."를 표시한다. 0으로 나누지 않는다. | M |
-
-**지표 계산식** (모두 삭제되지 않은 업무, 조회 팀 범위 기준, 기준 시각 = 서버 현재 시각)
-
-| 지표 | 계산 |
-|---|---|
-| 생성 | `createdAt >= 지금 - 7일` |
-| 업데이트 | `updatedAt >= 지금 - 7일` (생성 포함, Jira와 같음) |
-| 완료 | 히스토리 중 `field = STATUS`, `afterValue = 'DONE'`, `createdAt >= 지금 - 7일`, 숨김 제외인 **업무 수(중복 제거)** |
-| 마감 예정 | `오늘 <= dueDate <= 오늘 + 7일`, 상태가 완료·취소가 아님 |
-| 지연 | `dueDate < 오늘`, 상태가 완료·취소가 아님 (`Task.dDay()`가 `delay`인 업무와 같음) |
-| 미완료 | 상태가 대기중·진행중·보류 |
+| FR-TSK-01 | 업무는 스페이스 하나에 속한다. 등록할 때 현재 스페이스로 정하고 바꾸지 않는다. | M |
+| FR-TSK-02 | 업무 목록은 현재 스페이스의 업무만 보여 준다. 기존 검색(제목·작성자), 상태·중요도 필터, 수정일 내림차순, 10개씩 페이지는 그대로. | M |
+| FR-TSK-03 | 업무 상세·수정·하위 작업은 스페이스 멤버 누구나 할 수 있다. (기존: 작성자·관리자) | M |
+| FR-TSK-04 | 업무 삭제는 작성자(대기중일 때만)와 스페이스 주인(언제든)만. (기존: 작성자·관리자) | M |
+| FR-TSK-05 | 업무 목록에 [내 업무] 필터를 추가한다. | S |
+| FR-TSK-06 | **내 업무** 화면(`/my-tasks`): 내가 멤버인 모든 스페이스에서 내가 쓴 업무를 스페이스 이름과 함께 보여 준다. 완료·취소는 기본으로 숨기고 체크하면 보여 준다. | S |
+| FR-TSK-07 | 히스토리 삭제 요청 버튼을 없앤다. 이미 숨김 처리된 히스토리는 계속 숨긴다. | M |
 
 ### 5.4 하위 작업과 진행도
 
@@ -243,55 +260,152 @@ webapp
 |---|---|---|
 | 하위 작업 없음, 완료가 아님 | 없음 (`null`) | `-` |
 | 하위 작업 없음, 완료 | 100 | `100%` |
-| 하위 작업 있음 | `완료 하위 작업 수 ÷ 전체 하위 작업 수 × 100` (반올림) | `40% (2/5)` |
-
-**요구사항**
+| 하위 작업 있음 | `완료 하위 작업 수 ÷ 전체 × 100` (반올림) | `40% (2/5)` |
 
 | ID | 요구사항 | 우선 |
 |---|---|---|
 | FR-SUB-01 | 업무 상세 화면에 하위 작업 목록(체크박스 + 제목)과 추가 입력칸을 둔다. | M |
 | FR-SUB-02 | 하위 작업은 제목(필수, 공백 불가, 최대 200자)과 완료 여부만 가진다. 등록 순서대로 표시한다. | M |
-| FR-SUB-03 | 하위 작업 추가·완료 체크·체크 해제·제목 수정·삭제는 업무 작성자와 관리자만 할 수 있다. 다른 사람에게는 체크박스를 비활성화하고 버튼을 보이지 않는다. | M |
-| FR-SUB-04 | 삭제된 업무, 취소 상태 업무의 하위 작업은 바꿀 수 없다 (`TASK_NOT_FOUND`, `TASK_CANCELED`). | M |
+| FR-SUB-03 | 하위 작업 추가·체크·해제·제목 수정·삭제는 스페이스 멤버 누구나 할 수 있다. | M |
+| FR-SUB-04 | 삭제된 업무, 취소 상태 업무의 하위 작업은 바꿀 수 없다(`TASK_NOT_FOUND`, `TASK_CANCELED`). | M |
 | FR-SUB-05 | 업무 수정 화면과 `PATCH /api/tasks/{id}`에서 진행도 입력을 없앤다. | M |
 | FR-SUB-06 | 하위 작업이 바뀔 때마다 진행도를 다시 계산하고, 값이 바뀌면 PROGRESS 히스토리를 남긴다(사유 없음). | M |
-| FR-SUB-07 | 하위 작업이 **모두 완료**되면 상위 업무가 대기중·진행중이면 **완료**로 바꾼다. | M |
-| FR-SUB-08 | 완료된 업무에 하위 작업을 추가하거나 체크를 해제하면 상위 업무를 **진행중**으로 바꾼다. | M |
-| FR-SUB-09 | 대기중 업무의 하위 작업을 처음 완료하면 상위 업무를 **진행중**으로 바꾼다 (기존 "대기중에서 진행도를 올리면 진행중" 규칙을 이어감). | M |
+| FR-SUB-07 | 하위 작업이 모두 완료되면 상위 업무가 대기중·진행중일 때 완료로 바꾼다. | M |
+| FR-SUB-08 | 완료된 업무에 하위 작업을 추가하거나 체크를 해제하면 상위 업무를 진행중으로 바꾼다. | M |
+| FR-SUB-09 | 대기중 업무의 하위 작업을 처음 완료하면 상위 업무를 진행중으로 바꾼다(기존 "대기중에서 진행도를 올리면 진행중" 규칙을 이어감). | M |
 | FR-SUB-10 | 보류·취소 업무는 하위 작업이 바뀌어도 상태를 자동으로 바꾸지 않는다(진행도만 다시 계산). | M |
-| FR-SUB-11 | 미완료 하위 작업이 남은 업무는 완료로 바꿀 수 없다(보드 이동, 업무 수정 모두). 오류 `SUBTASKS_NOT_DONE`. | M |
-| FR-SUB-12 | 마지막 하위 작업을 삭제하면 진행도는 "없음"이 된다(완료 상태면 100). | M |
-| FR-SUB-13 | 하위 작업 추가·완료·해제·삭제를 히스토리에 남긴다. 업무 상세 히스토리에 "하위 작업 추가: API 설계"처럼 표시한다. 제목 수정은 히스토리에 남기지 않는다. | M |
+| FR-SUB-11 | 미완료 하위 작업이 남은 업무는 완료로 바꿀 수 없다(보드 이동, 업무 수정 모두). `SUBTASKS_NOT_DONE`. | M |
+| FR-SUB-12 | 마지막 하위 작업을 삭제하면 진행도는 없음(완료 상태면 100). | M |
+| FR-SUB-13 | 하위 작업 추가·완료·해제·삭제를 히스토리에 남긴다("하위 작업 추가: API 설계"). 제목 수정은 남기지 않는다. | M |
 | FR-SUB-14 | 업무 등록 화면에서 하위 작업을 함께 입력할 수 있다. | S |
-| FR-SUB-15 | 업무 목록 진행도 칸은 위 화면 표시 규칙을 따른다. | M |
+| FR-SUB-15 | 업무 목록·내 업무·보드의 진행도 표시는 위 규칙을 따른다. | M |
 
 **바뀌는 기존 규칙**
-- "진행도를 낮추면 변경 사유 필수"는 사용자가 진행도를 직접 바꾸지 않으므로 없어진다. 사유 필수는 **마감일 변경**에만 남는다. `REASON_REQUIRED` 메시지를 "마감일을 바꿀 때는 변경 사유가 필요합니다."로 바꾼다.
-- "진행도 100 ⇔ 완료" 규칙은 "완료면 진행도 100"으로 바뀐다. 하위 작업이 모두 끝난 업무를 사용자가 보류·진행중으로 옮기는 것은 허용한다(진행도 100% 표시).
-- `INVALID_PROGRESS_STATUS`는 더 이상 쓰지 않으므로 지운다.
+- "진행도를 낮추면 사유 필수"는 없어지고, 사유 필수는 **마감일 변경**에만 남는다. `REASON_REQUIRED` 메시지를 "마감일을 바꿀 때는 변경 사유가 필요합니다."로 바꾼다.
+- "진행도 100 ⇔ 완료"는 "완료면 진행도 100"으로 바뀐다. 하위 작업이 모두 끝난 업무를 보류·진행중으로 옮기는 것은 허용한다.
+- `INVALID_PROGRESS_STATUS`는 지운다.
 
-**기존 데이터 처리**
-- 기존 업무는 하위 작업이 없으므로 완료 업무는 100, 나머지는 진행도 "없음"으로 바꾼다. 이전 진행도 값은 히스토리에 남아 있다.
+### 5.5 보드
+
+| ID | 요구사항 | 우선 |
+|---|---|---|
+| FR-BRD-01 | 스페이스 메뉴에 [보드]를 추가하고 `/spaces/{spaceId}/board` 화면을 제공한다. | M |
+| FR-BRD-02 | 칸은 대기중 → 진행중 → 보류 → 완료 → 취소 순서로 5개 고정. | M |
+| FR-BRD-03 | 칸 머리에 상태 이름과 카드 개수. | M |
+| FR-BRD-04 | 카드에 제목, 작성자 이름("(나감)" 포함), 중요도, 진행도("하위 작업 2/5" + 막대, 하위 작업이 없으면 표시 안 함, 완료 칸은 100%), 마감일, D-day. `delay`는 기존 `.delay` 스타일. | M |
+| FR-BRD-05 | 삭제된 업무는 표시하지 않는다. | M |
+| FR-BRD-06 | 완료·취소 칸은 최근 14일 안에 수정된 업무만. 칸 아래에 "그 이전 업무는 업무 목록에서 확인" 안내와 링크. | M |
+| FR-BRD-07 | 칸 안 정렬: 중요도(상→하), 마감일(빠른 순), 수정일(최신 순). | M |
+| FR-BRD-08 | 카드를 누르면 업무 상세로 이동. | M |
+| FR-BRD-09 | 빠른 필터: [내 업무] [마감 임박(D-3 이내)] [지연] 토글, 중요도 선택, 제목 검색. AND 조건. | S |
+| FR-BRD-10 | 스윔레인: 없음(기본) / 작성자별 / 중요도별. 줄마다 이름과 건수. | S |
+| FR-BRD-11 | 필터·스윔레인 선택을 `localStorage`에 저장·복원(실패는 무시). | C |
+| FR-BRD-12 | 칸별 WIP 제한 초과 시 칸 머리 빨간색(제한 값은 JS 상수). | C |
+| FR-BRD-13 | 업무가 없으면 칸마다 "업무가 없습니다.". | M |
+| FR-BRD-20 | 멤버는 모든 카드를 끌 수 있다. HTML5 기본 Drag and Drop API로 구현하고(라이브러리 없음), 끄는 동안 놓을 칸을 강조한다. | M |
+| FR-BRD-21 | 다른 칸에 놓으면 `PATCH /api/tasks/{id}`에 `{status}`를 보낸다. 같은 칸이면 요청하지 않는다. | M |
+| FR-BRD-22 | 실패하면 `showError()`로 보여 주고 카드를 원래 칸으로 되돌린다. | M |
+| FR-BRD-23 | 성공하면 보드를 다시 불러와 개수·정렬·진행도·D-day를 서버 값으로 맞춘다. | M |
+| FR-BRD-24 | 상태 변경은 기존 히스토리 규칙대로 남는다(STATUS, 자동으로 바뀐 PROGRESS 포함). | M |
+
+**이동별 처리**
+| 출발 → 도착 | 하위 작업 없음 | 하위 작업 있음 |
+|---|---|---|
+| 아무 칸 → 완료 | 이동, 진행도 100 | 모두 완료면 이동. 미완료가 남으면 막음(`SUBTASKS_NOT_DONE`) |
+| 완료 → 완료 외 칸 | 이동, 진행도 없음 | 이동, 진행도는 완료 비율 그대로 |
+| 그 외 | 이동 | 이동 |
+
+### 5.6 요약
+
+| ID | 요구사항 | 우선 |
+|---|---|---|
+| FR-SUM-01 | 스페이스 메뉴에 [요약]을 추가하고 `/spaces/{spaceId}/summary` 화면을 제공한다. | M |
+| FR-SUM-02 | 최근 7일 카드 4개: 완료, 업데이트, 생성, 마감 예정. | M |
+| FR-SUM-03 | 상태 개요: 상태별 건수 도넛(CSS `conic-gradient`) + 범례, 가운데 전체 건수. | M |
+| FR-SUM-04 | 중요도 분석: 미완료 업무의 상/중/하 가로 막대. | M |
+| FR-SUM-05 | 업무량: 작성자별 미완료 업무 건수와 비율 막대, 많은 순. 나간 사람은 "(나감)" 표시. | M |
+| FR-SUM-06 | 최근 활동 20건(숨김 제외): "시각 · 변경자 · 업무 제목 · 변경 내용". 문구는 업무 상세 히스토리와 같다. 업무 내용 변경은 "업무 내용 수정"만. | M |
+| FR-SUM-07 | 최근 활동에서 삭제된 업무는 링크 없이 "(삭제됨)". | M |
+| FR-SUM-08 | 지연 업무: 마감일이 지났고 완료·취소가 아닌 업무를 오래된 순 최대 10건(제목, 작성자, 마감일, 지연 일수). | S |
+| FR-SUM-09 | 기간 선택 7 / 14 / 30일(기본 7). | C |
+| FR-SUM-10 | 업무가 없으면 위젯마다 "업무가 없습니다.", 0으로 나누지 않는다. | M |
+
+**지표 계산식** (삭제되지 않은 업무, 현재 스페이스, 기준 = 서버 현재 시각)
+| 지표 | 계산 |
+|---|---|
+| 생성 | `createdAt >= 지금 - 7일` |
+| 업데이트 | `updatedAt >= 지금 - 7일` (생성 포함) |
+| 완료 | 히스토리 `field = STATUS`, `afterValue = 'DONE'`, `createdAt >= 지금 - 7일`, 숨김 제외인 업무 수(중복 제거) |
+| 마감 예정 | `오늘 <= dueDate <= 오늘 + 7일`, 완료·취소 아님 |
+| 지연 | `dueDate < 오늘`, 완료·취소 아님 |
+| 미완료 | 대기중·진행중·보류 |
+
+### 5.7 없애는 기능
+| 기능 | 처리 |
+|---|---|
+| 팀 (`Team`, `/api/teams`, 가입 시 팀 선택, 팀 필터) | 스페이스로 대체 |
+| 사원번호 | 이메일로 대체 |
+| 시스템 관리자 (`is_admin`, `@AdminOnly`, 관리자 메뉴) | 스페이스 주인으로 대체 |
+| 요청 기능 전체 (관리자 권한 부여·해제, 팀 변경, 히스토리 삭제 / 목록·상세·승인·거절 화면) | 없앰 |
+| 계정 잠금 해제 화면 | 15분 자동 해제만 |
+| "마지막 관리자는 해제 불가" (`LAST_ADMIN`) | 없앰. 대신 "주인은 넘긴 뒤에만 나가기" |
 
 ---
 
 ## 6. API 명세 (초안)
 
-공통: 로그인 필요(없으면 401 `UNAUTHENTICATED`), 오류 형식은 기존 `ErrorResponse { code, message, errors }`.
+공통: 비회원 API를 뺀 나머지는 로그인 필요(없으면 401 `UNAUTHENTICATED`). 오류 형식은 기존 `ErrorResponse { code, message, errors }`. `{spaceId}`가 들어간 API는 멤버가 아니면 403 `FORBIDDEN`, 없거나 삭제된 스페이스는 404 `SPACE_NOT_FOUND`.
 
-### 6.1 `GET /api/board` — 보드 조회
-| 파라미터 | 타입 | 설명 |
+### 6.1 회원·인증 (변경)
+| 메서드 · 주소 | 권한 | 변경 |
 |---|---|---|
-| team | Team, 선택 | 관리자만 의미 있음. 없으면 전체. 회원은 무시하고 자기 팀 |
-| importance | Importance, 선택 | 중요도 필터 |
-| keyword | String, 선택 | 제목 검색 |
-| mine | boolean, 선택 | true면 내가 작성한 업무만 |
-| due | String, 선택 | `SOON`(D-3 이내) 또는 `DELAY` |
+| `POST /api/members` | 비회원 | 본문 `{ name, email, password }` (사원번호·팀 제거) |
+| `POST /api/auth/login` | 비회원 | 본문 `{ email, password }` |
+| `PATCH /api/members/me` | 회원 | 본문 `{ name?, email?, currentPassword? }` — 이메일을 보내면 `currentPassword` 필수 |
+| `GET /api/members/me` | 회원 | 응답에서 `employeeNo`, `team`, `isAdmin` 제거 |
+| `POST /api/auth/logout`, `PATCH /api/members/me/password` | 회원 | 변경 없음 |
+| `POST /api/members/me/role-requests`, `.../team-requests`, `GET .../me/requests`, `POST /api/members/{employeeNo}/unlock`, `/api/requests/**`, `GET /api/teams` | - | **삭제** |
 
-응답 200
+### 6.2 스페이스
+| 메서드 · 주소 | 권한 | 본문 → 응답 |
+|---|---|---|
+| `GET /api/spaces` | 회원 | → `[{ id, name, ownerName, memberCount, isOwner }]` 내가 멤버인 스페이스 |
+| `POST /api/spaces` | 회원 | `{ name }` → 201 `{ id }` |
+| `GET /api/spaces/{spaceId}` | 멤버 | → `{ id, name, owner: { id, name }, isOwner }` |
+| `PATCH /api/spaces/{spaceId}` | 주인 | `{ name }` → 200 |
+| `DELETE /api/spaces/{spaceId}` | 주인 | → 204 (숨김, FR-SPC-13) |
+| `GET /api/spaces/{spaceId}/members` | 멤버 | → `[{ memberId, name, email, isOwner, joinedAt }]` |
+| `POST /api/spaces/{spaceId}/members` | 주인 | `{ email }` → 201 멤버 1건 |
+| `DELETE /api/spaces/{spaceId}/members/{memberId}` | 주인 | → 204 내보내기 |
+| `DELETE /api/spaces/{spaceId}/members/me` | 멤버 | → 204 나가기 |
+| `PATCH /api/spaces/{spaceId}/owner` | 주인 | `{ memberId }` → 200 주인 넘기기 |
+
+### 6.3 업무 (변경)
+| 메서드 · 주소 | 권한 | 변경 |
+|---|---|---|
+| `GET /api/spaces/{spaceId}/tasks` | 멤버 | 기존 `GET /api/tasks`를 옮김. 파라미터에 `mine` 추가 |
+| `POST /api/spaces/{spaceId}/tasks` | 멤버 | 기존 `POST /api/tasks`를 옮김. 본문에 `subtasks: ["제목", ...]` 선택 추가 |
+| `GET /api/tasks/mine` | 회원 | 새로 추가. 내 업무(모든 스페이스), `includeClosed`, `page` |
+| `GET /api/tasks/{taskId}` | 멤버 | 응답에 `space: { id, name }`, `subtasks: [{ id, title, done }]`, 작성자 `left`(나감 여부) 추가, `progress`는 `null` 가능 |
+| `PATCH /api/tasks/{taskId}` | 멤버 | 본문에서 `progress` 제거. 오류 `SUBTASKS_NOT_DONE` 추가, `INVALID_PROGRESS_STATUS` 제거 |
+| `DELETE /api/tasks/{taskId}` | 작성자(대기중)·주인 | 관리자 → 주인 |
+| `POST /api/tasks/{taskId}/histories/{historyId}/delete-requests` | - | **삭제** |
+
+### 6.4 하위 작업
+| 메서드 · 주소 | 본문 | 응답 |
+|---|---|---|
+| `POST /api/tasks/{taskId}/subtasks` | `{ title }` | 201 `TaskDetailResponse` |
+| `PATCH /api/tasks/{taskId}/subtasks/{subtaskId}` | `{ title?, done? }` | 200 `TaskDetailResponse` |
+| `DELETE /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `TaskDetailResponse` |
+
+- 권한: 스페이스 멤버. 응답을 업무 상세 전체로 돌려줘서 진행도·상태·히스토리를 한 번에 다시 그린다.
+- 오류: `FORBIDDEN`, `TASK_NOT_FOUND`, `SUBTASK_NOT_FOUND`(다른 업무의 하위 작업 id 포함), `TASK_CANCELED`, `VALIDATION_FAILED`.
+
+### 6.5 `GET /api/spaces/{spaceId}/board`
+파라미터: `importance`, `keyword`, `mine`(boolean), `due`(`SOON` | `DELAY`) — 모두 선택
 ```json
 {
-  "team": "ECM1",
+  "spaceId": 3,
   "columns": [
     {
       "status": "IN_PROGRESS",
@@ -300,41 +414,26 @@ webapp
         {
           "id": 12, "title": "배치 개선", "progress": 40,
           "subtaskDone": 2, "subtaskTotal": 5,
-          "importance": "HIGH", "writer": { "id": 3, "name": "홍길동" },
+          "importance": "HIGH", "writer": { "id": 3, "name": "홍길동", "left": false },
           "dueDate": "2026-12-01", "dDay": "D-3",
-          "updatedAt": "2026-11-27T10:00:00",
-          "movable": true
+          "updatedAt": "2026-11-27T10:00:00"
         }
       ]
     }
   ]
 }
 ```
-- `columns`는 항상 5개, FR-BRD-02 순서.
-- `progress`는 하위 작업이 없고 완료가 아니면 `null`. `subtaskTotal`이 0이면 하위 작업 없음.
-- `movable` = 관리자이거나 작성자. 화면 표시용이며 실제 권한 검사는 `PATCH`에서 한다.
-- 스윔레인은 화면에서 `cards`를 묶어 그린다(서버 변경 없음).
-- 보드는 페이지를 나누지 않는다. 팀당 업무 수가 많아지면 10장 결정 항목 참고.
+- `columns`는 항상 5개. 페이지를 나누지 않는다. 스윔레인은 화면에서 묶는다.
 
-### 6.2 상태 변경 — 기존 `PATCH /api/tasks/{taskId}` 재사용
-요청 본문에서 `progress`를 뺀다(FR-SUB-05). 보드는 `{status}`만 보낸다. 오류는 `FORBIDDEN`, `TASK_NOT_FOUND`, `REASON_REQUIRED`(마감일 변경), `SUBTASKS_NOT_DONE`(새로 추가), `VALIDATION_FAILED`.
-`TaskDetailResponse`에 `subtasks: [{ id, title, done }]`를 추가하고, `progress`는 `null`이 될 수 있다(`TaskListResponse`도 같음).
-
-### 6.3 `GET /api/summary` — 요약 조회
-| 파라미터 | 타입 | 설명 |
-|---|---|---|
-| team | Team, 선택 | 6.1과 같음 |
-| days | int, 선택 | 7(기본), 14, 30만 허용. 그 외 `VALIDATION_FAILED` (FR-SUM-09 구현 시) |
-
-응답 200
+### 6.6 `GET /api/spaces/{spaceId}/summary`
+파라미터: `days` (7 기본, 14, 30만 허용 — FR-SUM-09 구현 시)
 ```json
 {
-  "team": "ECM1",
-  "days": 7,
+  "spaceId": 3, "days": 7,
   "recent": { "created": 4, "updated": 11, "completed": 3, "dueSoon": 2 },
-  "statusCounts": [ { "status": "WAITING", "count": 5 }, "..." ],
-  "importanceCounts": [ { "importance": "HIGH", "count": 2 }, "..." ],
-  "workload": [ { "memberId": 3, "name": "홍길동", "count": 4, "percent": 40 } ],
+  "statusCounts": [ { "status": "WAITING", "count": 5 } ],
+  "importanceCounts": [ { "importance": "HIGH", "count": 2 } ],
+  "workload": [ { "memberId": 3, "name": "홍길동", "left": false, "count": 4, "percent": 40 } ],
   "activities": [
     {
       "taskId": 12, "taskTitle": "배치 개선", "taskDeleted": false,
@@ -346,59 +445,78 @@ webapp
   "delayed": [ { "id": 7, "title": "문서 정리", "writerName": "김철수", "dueDate": "2026-11-20", "delayDays": 8 } ]
 }
 ```
-- `statusCounts`는 5개 상태 모두, `importanceCounts`는 3개 모두 포함(0건도 포함).
-- CONTENT 변경 활동은 `beforeValue`/`afterValue`를 `null`로 보낸다(긴 본문 전송 방지).
+- `statusCounts` 5개, `importanceCounts` 3개 모두 포함(0건 포함). CONTENT 활동은 `beforeValue`/`afterValue`를 `null`로.
 
-### 6.4 화면 주소
+### 6.7 화면 주소
 | 주소 | 뷰 |
 |---|---|
-| `GET /board` | `board.jsp` |
-| `GET /summary` | `summary.jsp` |
-
-### 6.5 하위 작업 API (작성자, 관리자)
-| 메서드 · 주소 | 본문 | 응답 |
-|---|---|---|
-| `POST /api/tasks/{taskId}/subtasks` | `{ "title": "API 설계" }` | 201 `TaskDetailResponse` |
-| `PATCH /api/tasks/{taskId}/subtasks/{subtaskId}` | `{ "title"?: "...", "done"?: true }` 보낸 항목만 변경 | 200 `TaskDetailResponse` |
-| `DELETE /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `TaskDetailResponse` |
-
-- 응답을 업무 상세 전체로 돌려줘서 화면이 진행도·상태·히스토리를 한 번에 다시 그린다(기존 업무 수정 API와 같은 방식).
-- 오류: `FORBIDDEN`, `TASK_NOT_FOUND`, `SUBTASK_NOT_FOUND`(새로 추가, 다른 업무의 하위 작업 id 포함), `TASK_CANCELED`(새로 추가), `VALIDATION_FAILED`.
-- `POST /api/tasks`(업무 등록)에 `subtasks: ["제목", ...]`를 선택 항목으로 추가한다(FR-SUB-14).
+| `/` | `/spaces`로 이동 |
+| `/login`, `/signup`, `/mypage` | 기존 (내용 변경) |
+| `/spaces` | 스페이스 목록·만들기 |
+| `/spaces/{spaceId}/tasks`, `/tasks/new` | 업무 목록, 업무 등록 |
+| `/spaces/{spaceId}/board`, `/summary`, `/members` | 보드, 요약, 멤버 관리 |
+| `/tasks/{taskId}`, `/tasks/{taskId}/edit` | 업무 상세, 수정 (기존 주소 유지) |
+| `/my-tasks` | 내 업무 |
+| `/admin/**`, `/tasks` | **삭제** (`/tasks`는 `/spaces`로 이동) |
 
 ---
 
 ## 7. 화면 설계
 
-### 7.1 보드 (`/board`)
+### 7.1 공통 메뉴
 ```
-[nav: 업무 목록 | 보드 | 요약 | 업무 등록 | 마이페이지 ...]
-업무 보드                                  [팀: 전체 ▼](관리자만)
+[스페이스: 통합 검색 ▼] 업무 목록 | 보드 | 요약 | 멤버    ·   내 업무 | 마이페이지 | 홍길동님 [로그아웃]
+```
+- 스페이스 밖 화면(`/spaces`, `/my-tasks`, `/mypage`)에서는 스페이스 메뉴를 숨긴다.
+
+### 7.2 스페이스 목록 (`/spaces`)
+```
+내 스페이스                                         [+ 새 스페이스]
+┌──────────────────────┐┌──────────────────────┐
+│ 통합 검색             ││ ECM1팀                │
+│ 주인 홍길동 · 멤버 4명 ││ 주인 김철수 · 멤버 7명 │
+└──────────────────────┘└──────────────────────┘
+```
+
+### 7.3 멤버 (`/spaces/{id}/members`)
+```
+멤버 (4)                         [이메일______] [초대] (주인만)
+홍길동  hong@company.com  주인
+김철수  kim@company.com          [내보내기] (주인만)
+...
+[스페이스 나가기]   [주인 넘기기 ▼] [이름 변경] (주인만)
+```
+
+### 7.4 보드 (`/spaces/{id}/board`)
+```
 [검색어____] [중요도 전체▼] [내 업무] [마감 임박] [지연]   스윔레인 [없음▼]
 ┌ 대기중 3 ──┐┌ 진행중 2 ──┐┌ 보류 0 ──┐┌ 완료 1 ───┐┌ 취소 0 ──┐
 │┌─────────┐││┌─────────┐││업무가     ││┌─────────┐││업무가    │
 ││배치 개선 ││││...      │││없습니다.  │││...      │││없습니다. │
 ││상 · 홍길동│││         │││           │││         │││          │
-││▓▓▓░░ 40% ││││         │││           │││         │││          │
+││▓▓░░ 2/5  ││││         │││           │││         │││          │
 ││12-01 D-3 ││││         │││           │││         │││          │
 │└─────────┘││└─────────┘││           ││└─────────┘││          │
-└───────────┘└───────────┘└───────────┘│14일 이전은 업무 목록에서 │
 ```
-- 칸은 가로로 나란히(`display: flex`), 화면이 좁으면 가로 스크롤.
-- 스타일은 `head.jsp` 공통 스타일을 해치지 않도록 화면 JSP 안 `<style>`에 둔다.
 
-### 7.2 요약 (`/summary`)
+### 7.5 요약 (`/spaces/{id}/summary`)
 ```
-업무 요약                                  [팀: 전체 ▼](관리자만)
 ┌ 완료 3 ┐┌ 업데이트 11 ┐┌ 생성 4 ┐┌ 마감 예정 2 ┐   (최근 7일)
 ┌ 상태 개요 ──────────┐┌ 최근 활동 ─────────────────────────┐
 │   (도넛)  ■대기중 5 ││11-27 10:00 홍길동 · 배치 개선      │
 │    15     ■진행중 6 ││  진행상태: 진행중 → 완료           │
-│           ■ ...     ││...                                 │
 ├ 중요도 (미완료) ────┤└────────────────────────────────────┘
-│상 ▓▓▓▓ 2  중 ...    │┌ 팀 업무량 (미완료) ────────────────┐
+│상 ▓▓▓▓ 2  중 ...    │┌ 업무량 (미완료) ───────────────────┐
 └─────────────────────┘│홍길동 ▓▓▓▓▓▓ 4 (40%)              │
 ┌ 지연 업무 ──────────────────────────────────────────────────┐
+```
+
+### 7.6 업무 상세 (추가 부분)
+```
+하위 작업 2/5 (40%)
+[x] API 설계              [삭제]
+[ ] 화면 작업             [삭제]
+[새 하위 작업________] [추가]
 ```
 
 ---
@@ -408,170 +526,288 @@ webapp
 | ID | 요구사항 |
 |---|---|
 | NFR-01 | 새 라이브러리(Maven 의존성, CDN 스크립트 포함)를 추가하지 않는다. |
-| NFR-02 | DB 스키마 변경은 9.3에 적은 것만 한다. 운영 DDL을 코드 배포 전에 먼저 실행한다(`validate` 때문에 순서가 바뀌면 서버가 시작되지 않음). |
-| NFR-03 | 보드·요약 API는 팀당 업무 500건 기준 1초 안에 응답한다. N+1 조회를 만들지 않는다(작성자는 `join fetch`, 집계는 `group by`). |
-| NFR-04 | 화면에 넣는 모든 사용자 입력 값은 `esc()`로 처리한다(XSS 방지). |
-| NFR-05 | 권한은 서버에서 검사한다. 화면의 `movable`, 팀 선택 상자 숨김은 표시용이다. |
+| NFR-02 | DB 변경은 9.3에 적은 것만 한다. DDL·데이터 이전을 코드 배포 직전에 실행하고, 실행 전 DB를 백업한다. |
+| NFR-03 | 보드·요약 API는 스페이스당 업무 500건 기준 1초 안에 응답한다. N+1 조회를 만들지 않는다. |
+| NFR-04 | 화면에 넣는 모든 사용자 입력 값은 `esc()`로 처리한다. |
+| NFR-05 | 권한은 서버에서 검사한다. 화면에서 버튼을 숨기는 것은 표시용이다. |
 | NFR-06 | 최신 Chrome·Edge에서 동작한다(HTML5 DnD, `conic-gradient`). |
 | NFR-07 | 2장 코딩·주석 스타일을 따른다. 코드 주석에 요구사항 번호를 쓰지 않는다. |
-| NFR-08 | 동시에 같은 업무를 바꾸면 마지막 요청이 반영된다(기존과 같음, 낙관적 잠금 없음). 이동 후 보드를 다시 불러와 최신 값을 보여 준다. |
+| NFR-08 | 동시에 같은 업무를 바꾸면 마지막 요청이 반영된다(기존과 같음). 보드 이동 후 다시 불러와 최신 값을 보여 준다. |
+| NFR-09 | 멤버를 내보내면 다음 요청부터 바로 막힌다. 권한은 세션에 저장하지 않고 요청마다 DB에서 확인한다(지금 `LoginCheckInterceptor`와 같은 방식). |
 
 ---
 
 ## 9. 설계와 구현 계획
 
-### 9.1 추가·변경 파일
-| 구분 | 파일 | 내용 |
+### 9.1 파일 변경
+**삭제**
+| 위치 | 파일 |
+|---|---|
+| domain | `Team`, `Request`, `RequestType`, `RequestStatus` |
+| repository | `RequestRepository` |
+| service | `RequestService` |
+| controller | `TeamApiController`, `RequestApiController`, `RequestPageController` |
+| common | `AdminOnly` |
+| dto.request | `TeamRequestCreateRequest`, `RoleRequestCreateRequest`, `HistoryDeleteRequestCreateRequest`, `RejectRequest`, `RequestSearchCondition` |
+| dto.response | `TeamResponse`, `RoleRequestResponse`, `MyRequestResponse`, `RequestListResponse`, `RequestDetailResponse`, `RequestDecisionResponse`, `RequestIdResponse` |
+| views / js | `admin/*.jsp`, `admin-requests.js`, `admin-request-detail.js`, `admin-unlock.js` |
+
+**새로 만들기**
+| 위치 | 파일 | 내용 |
 |---|---|---|
-| 새 파일 | `controller/api/BoardApiController.java` | `GET /api/board` |
-| 새 파일 | `controller/api/SummaryApiController.java` | `GET /api/summary` |
-| 새 파일 | `controller/page/BoardPageController.java` | `/board`, `/summary` 뷰 반환 |
-| 새 파일 | `service/BoardService.java` | 팀 결정, 조회, 칸별 묶기, `movable` 계산 |
-| 새 파일 | `service/SummaryService.java` | 지표 계산 |
-| 새 파일 | `dto/request/BoardSearchCondition.java` | record (team, importance, keyword, mine, due) |
-| 새 파일 | `dto/response/BoardResponse.java` | record + 안쪽 record `Column`, `Card` (`TaskDetailResponse` 방식) |
-| 새 파일 | `dto/response/SummaryResponse.java` | record + 안쪽 record `Recent`, `StatusCount`, `ImportanceCount`, `Workload`, `Activity`, `Delayed` |
-| 변경 | `repository/TaskRepository.java` | 보드 조회, 상태·중요도·작성자별 집계, 기간 건수 쿼리 추가 |
-| 변경 | `repository/TaskHistoryRepository.java` | 최근 활동, 최근 완료 업무 수 쿼리 추가 |
-| 새 파일 | `WEB-INF/views/board.jsp`, `summary.jsp` | 화면 |
-| 새 파일 | `static/js/board.js`, `summary.js` | 화면 JS |
-| 변경 | `WEB-INF/views/common/nav.jsp` | "보드", "요약" 메뉴 |
-| 변경 | `static/js/common.js` | 히스토리 문구 함수(`historyText`, `valueText`)를 `task-detail.js`에서 옮겨 공용화 (요약 최근 활동에서 재사용). 진행도 표시 함수 추가(`null`이면 `-`), `LABELS.field`에 하위 작업 항목 추가 |
-| 새 파일 | `domain/Subtask.java` | 엔티티 (`task` ManyToOne LAZY, `title`, `done`, `createdAt`). `TaskHistory`처럼 `Task`가 아닌 하위 작업 쪽에서만 참조한다 |
-| 새 파일 | `repository/SubtaskRepository.java` | 업무별 목록, 업무별 전체·완료 건수 |
-| 새 파일 | `service/SubtaskService.java` | 추가·수정·삭제 → `Task.recalculateProgress()` 호출 → 히스토리 저장 |
-| 새 파일 | `controller/api/SubtaskApiController.java` | 6.5 API |
-| 새 파일 | `dto/request/SubtaskCreateRequest.java`, `SubtaskUpdateRequest.java` | record |
-| 변경 | `domain/Task.java` | `progress`를 `Integer`(NULL 허용)로. `update()`에서 진행도 인자 제거, 완료 시 100·완료 해제 시 하위 작업 기준 재계산, 미완료 하위 작업 있으면 완료 금지. `recalculateProgress(int total, int done)` 추가 — 바뀐 항목을 `List<FieldChange>`로 돌려줌(기존 `update()`와 같은 방식) |
-| 변경 | `domain/HistoryField.java` | `SUBTASK_ADD`, `SUBTASK_DONE`, `SUBTASK_UNDONE`, `SUBTASK_DELETE` 추가 (값 칼럼에 하위 작업 제목) |
-| 변경 | `common/ErrorCode.java` | `SUBTASKS_NOT_DONE`, `SUBTASK_NOT_FOUND`, `TASK_CANCELED` 추가, `INVALID_PROGRESS_STATUS` 제거, `REASON_REQUIRED` 메시지 변경 |
-| 변경 | `dto/request/TaskUpdateRequest.java`, `TaskCreateRequest.java` | 수정에서 `progress` 제거, 등록에 `subtasks` 추가 |
-| 변경 | `dto/response/TaskDetailResponse.java`, `TaskListResponse.java` | `progress` `Integer`, 상세에 `subtasks` 추가 |
-| 변경 | `service/TaskService.java` | 등록 시 하위 작업 저장, 수정 시 하위 작업 건수를 `Task.update()`에 전달 |
-| 변경 | `tasks/form.jsp`, `task-form.js` | 진행도 입력 제거, 등록 화면에 하위 작업 입력 |
-| 변경 | `tasks/detail.jsp`, `task-detail.js` | 하위 작업 목록·체크·추가·삭제 |
-| 변경 | `task-list.js` | 진행도 `null` 표시 |
+| domain | `Space` | 이름, 주인(`ManyToOne` LAZY), `createdAt`, `deletedAt`. `rename()`, `changeOwner()`, `delete()`, `isOwner(memberId)` |
+| domain | `SpaceMember` | 스페이스·회원(`ManyToOne` LAZY), `joinedAt` |
+| domain | `Subtask` | 업무(`ManyToOne` LAZY), 제목, 완료 여부, `createdAt` |
+| repository | `SpaceRepository`, `SpaceMemberRepository`, `SubtaskRepository` | |
+| service | `SpaceService` | 만들기·초대·내보내기·나가기·주인 넘기기 |
+| service | `SpaceAccess` (`@Component`) | **권한 검사 한 곳**: `requireMember(spaceId, member)`, `requireOwner(spaceId, member)` |
+| service | `SubtaskService`, `BoardService`, `SummaryService` | |
+| controller.api | `SpaceApiController`, `SubtaskApiController`, `BoardApiController`, `SummaryApiController` | |
+| controller.page | `SpacePageController` | `/spaces/**`, `/my-tasks` 화면 |
+| dto | `SpaceCreateRequest`, `SpaceUpdateRequest`, `InviteRequest`, `OwnerChangeRequest`, `SubtaskCreateRequest`, `SubtaskUpdateRequest`, `BoardSearchCondition`, `SpaceResponse`, `SpaceMemberResponse`, `BoardResponse`, `SummaryResponse`, `MyTaskResponse` | record |
+| common | `EmailNormalizer` | 앞뒤 공백 제거 + 소문자 (`PasswordPolicy`처럼 작은 클래스) |
+| views / js | `spaces/list.jsp`, `spaces/members.jsp`, `board.jsp`, `summary.jsp`, `my-tasks.jsp` + 같은 이름의 JS | |
 
-> 팀 결정 로직(관리자면 요청 팀 또는 전체, 회원이면 자기 팀)은 `TaskService.list`, `BoardService`, `SummaryService`에서 같다. 세 곳에 복사하지 않도록 작은 공통 메서드로 뺀다(위치는 구현 시 `Member`의 메서드 또는 service 내부 메서드 중 택1).
+**변경**
+| 파일 | 내용 |
+|---|---|
+| `Member` | `employeeNo`, `team`, `admin` 필드와 `grantAdmin()`·`revokeAdmin()`·`changeTeam()` 제거. 생성자 `(password, name, email)` |
+| `Task` | `team` → `space`(`ManyToOne` LAZY, 변경 불가). `progress` → `Integer`(NULL 허용). `update()`에서 진행도 인자 제거·하위 작업 건수 받기. `recalculateProgress(int total, int done)` 추가(바뀐 항목을 `List<FieldChange>`로) |
+| `HistoryField` | `SUBTASK_ADD`, `SUBTASK_DONE`, `SUBTASK_UNDONE`, `SUBTASK_DELETE` 추가 |
+| `TaskHistory` | `hide()` 제거(숨김 칼럼·조회 조건은 유지) |
+| `MemberRepository` | `findByEmployeeNo`, `existsByEmployeeNo`, `countByAdmin` 제거, `findByEmail` 추가 |
+| `TaskRepository` | `search`의 팀 조건을 스페이스 조건으로, 작성자 조건 추가. 보드·요약·내 업무 쿼리 추가 |
+| `TaskHistoryRepository` | 최근 활동, 최근 완료 업무 수 추가 |
+| `TaskService` | 팀·관리자 검사를 `SpaceAccess`로 교체, 삭제 권한을 주인으로, 하위 작업 함께 등록 |
+| `AuthService`, `MemberService` | 이메일 로그인, 가입 간소화, 이메일 변경 시 비밀번호 확인, `unlock()` 제거 |
+| `LoginCheckInterceptor` | `@AdminOnly` 검사 제거 |
+| `WebConfig` | 인터셉터 예외 경로에서 `/api/teams` 제거 |
+| `ErrorCode` | 추가: `SPACE_NOT_FOUND`, `ALREADY_SPACE_MEMBER`, `OWNER_CANNOT_LEAVE`, `NOT_SPACE_MEMBER`(주인 넘기기 대상), `SUBTASK_NOT_FOUND`, `SUBTASKS_NOT_DONE`, `TASK_CANCELED`. 제거: `INVALID_TEAM`, `SAME_TEAM`, `DUPLICATE_EMPLOYEE_NO`, `REQUEST_*`, `LAST_ADMIN`, `HISTORY_NOT_FOUND`, `INVALID_PROGRESS_STATUS`. 메시지 변경: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `REASON_REQUIRED`, `MEMBER_NOT_FOUND`(초대용 문구) |
+| `SignupRequest`, `LoginRequest`, `UpdateProfileRequest` | 6.1 본문대로 |
+| `TaskCreateRequest`, `TaskUpdateRequest`, `TaskSearchCondition` | `subtasks` 추가, `progress` 제거, `mine` 추가 |
+| `TaskDetailResponse`, `TaskListResponse`, `MemberResponse` | 6.3, 6.1대로 |
+| `MemberPageController`, `TaskPageController` | `/` → `/spaces`, 업무 목록·등록 주소를 스페이스 아래로 |
+| `nav.jsp` | 7.1 메뉴 |
+| `signup.jsp`·`signup.js`, `login.jsp`·`login.js` | 이메일 기준 |
+| `mypage.jsp`·`mypage.js` | 요청 영역 제거, 이메일 변경 시 비밀번호 입력 |
+| `tasks/*.jsp`, `task-list.js`, `task-form.js`, `task-detail.js` | 스페이스 주소, 진행도 입력 제거, 하위 작업, 히스토리 삭제 요청 버튼 제거 |
+| `common.js` | `LABELS`에서 요청 관련 제거·하위 작업 필드 추가, 진행도 표시 함수, `historyText`·`valueText` 공용화(요약에서 재사용) |
 
-### 9.2 쿼리 방향 (기존 스타일)
+### 9.2 권한 검사 방식
 ```java
-// 보드: 삭제 제외, 팀·필터, 완료·취소는 기준일 이후 수정분만
-@Query("""
-        select t from Task t join fetch t.writer m
-        where t.deletedAt is null
-          and (:team is null or t.team = :team)
-          and (:importance is null or t.importance = :importance)
-          and (:title is null or t.title like concat('%', :title, '%'))
-          and (:writerId is null or m.id = :writerId)
-          and (t.status not in :closedStatuses or t.updatedAt >= :closedSince)
-        """)
-List<Task> findForBoard(...);
+// 스페이스 권한 검사. 멤버·주인 확인을 서비스마다 따로 쓰지 않고 여기서만 한다
+@Component
+@RequiredArgsConstructor
+public class SpaceAccess {
 
-// 상태별 건수
-@Query("""
-        select new com.inzent.taskhistory.dto.response.SummaryResponse$StatusCount(t.status, count(t))
-        from Task t
-        where t.deletedAt is null and (:team is null or t.team = :team)
-        group by t.status
-        """)
-List<SummaryResponse.StatusCount> countByStatus(@Param("team") Team team);
+    private final SpaceRepository spaceRepository;
+    private final SpaceMemberRepository spaceMemberRepository;
+
+    // 멤버가 아니면 403
+    public Space requireMember(Long spaceId, Member member) { ... }
+
+    // 주인이 아니면 403
+    public Space requireOwner(Long spaceId, Member member) { ... }
+}
 ```
-- 마감 임박·지연(`due`) 필터는 `dueDate` 범위 조건으로 쿼리에 넣는다.
-- 정렬(FR-BRD-07)은 중요도 enum 순서가 문자열 정렬과 다르므로 서비스에서 `Comparator`로 정렬하거나 JPQL `case when`으로 정렬한다.
+- 업무 API는 업무의 `space.id`로 `requireMember`를 부른다.
+- 작성자가 나갔는지("(나감)")는 `space_members`에 그 회원이 있는지로 판단한다. 목록·보드는 한 번에 멤버 id 목록을 조회해 비교한다(N+1 방지).
 
-### 9.3 DB 변경 (코드 배포 전에 실행)
+### 9.3 DB 변경 (코드 배포 직전, 백업 후 실행)
 ```sql
--- 1. 하위 작업 테이블
+-- 0. 확인: 대소문자만 다른 이메일 (결과가 있으면 먼저 정리)
+SELECT LOWER(TRIM(email)), COUNT(*) FROM members GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1;
+
+-- 1. 스페이스
+CREATE TABLE spaces (
+    id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(100) NOT NULL,
+    owner_id    BIGINT       NOT NULL,
+    created_at  DATETIME(6)  NOT NULL,
+    deleted_at  DATETIME(6)  NULL,
+    legacy_team VARCHAR(50)  NULL,  -- 이전 작업용, 5번에서 삭제
+    CONSTRAINT fk_spaces_owner FOREIGN KEY (owner_id) REFERENCES members (id)
+);
+CREATE TABLE space_members (
+    id        BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    space_id  BIGINT      NOT NULL,
+    member_id BIGINT      NOT NULL,
+    joined_at DATETIME(6) NOT NULL,
+    CONSTRAINT uk_space_members UNIQUE (space_id, member_id),
+    CONSTRAINT fk_space_members_space  FOREIGN KEY (space_id)  REFERENCES spaces (id),
+    CONSTRAINT fk_space_members_member FOREIGN KEY (member_id) REFERENCES members (id),
+    INDEX idx_space_members_member (member_id)
+);
+
+-- 2. 기존 팀 → 스페이스 (회원이나 업무가 있는 팀마다 1개. 주인은 그 팀에서 가장 먼저 가입한 회원,
+--    현재 회원이 없는 팀은 그 팀 업무를 가장 먼저 쓴 사람)
+INSERT INTO spaces (name, owner_id, created_at, legacy_team)
+SELECT CASE t.team WHEN 'ECM1' THEN 'ECM1팀' WHEN 'ECM2' THEN 'ECM2팀' WHEN 'DB1' THEN 'DB1팀'
+                   WHEN 'DB2' THEN 'DB2팀' WHEN 'EDM' THEN 'EDM팀' WHEN 'PPR' THEN 'PPR팀'
+                   WHEN 'BD1' THEN '기술2본부 BD1팀' WHEN 'BD2' THEN '기술2본부 BD2팀' END,
+       COALESCE((SELECT MIN(m.id) FROM members m WHERE m.team = t.team),
+                (SELECT MIN(k.writer_id) FROM tasks k WHERE k.team = t.team)),
+       NOW(6), t.team
+FROM (SELECT team FROM members UNION SELECT team FROM tasks) t;
+
+-- 멤버 = 지금 그 팀 회원 + 그 팀 업무를 쓴 적 있는 회원 (팀을 옮긴 사람도 자기 업무를 다시 볼 수 있게)
+INSERT INTO space_members (space_id, member_id, joined_at)
+SELECT s.id, x.member_id, NOW(6)
+FROM spaces s
+JOIN (SELECT team, id AS member_id FROM members
+      UNION SELECT team, writer_id FROM tasks) x ON x.team = s.legacy_team;
+
+-- 3. 업무를 스페이스로
+ALTER TABLE tasks ADD COLUMN space_id BIGINT NULL;
+UPDATE tasks k JOIN spaces s ON s.legacy_team = k.team SET k.space_id = s.id;
+ALTER TABLE tasks MODIFY space_id BIGINT NOT NULL,
+    ADD CONSTRAINT fk_tasks_space FOREIGN KEY (space_id) REFERENCES spaces (id),
+    DROP COLUMN team;
+
+-- 4. 진행도 NULL 허용 + 정리 (완료는 100, 나머지는 없음)
+ALTER TABLE tasks MODIFY progress TINYINT NULL;
+UPDATE tasks SET progress = CASE WHEN status = 'DONE' THEN 100 ELSE NULL END;
+
+-- 5. 정리: 요청 테이블(히스토리를 참조하므로 먼저), 회원 칼럼, 이전 작업용 칼럼
+DROP TABLE requests;
+UPDATE members SET email = LOWER(TRIM(email));
+ALTER TABLE members DROP COLUMN employee_no, DROP COLUMN team, DROP COLUMN is_admin;
+ALTER TABLE spaces DROP COLUMN legacy_team;
+
+-- 6. 하위 작업
 CREATE TABLE subtasks (
-    id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    task_id    BIGINT       NOT NULL,
-    title      VARCHAR(200) NOT NULL,
+    id         BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    task_id    BIGINT        NOT NULL,
+    title      VARCHAR(200)  NOT NULL,
     is_done    ENUM('Y','N') NOT NULL DEFAULT 'N',
-    created_at DATETIME(6)  NOT NULL,
+    created_at DATETIME(6)   NOT NULL,
     CONSTRAINT fk_subtasks_task FOREIGN KEY (task_id) REFERENCES tasks (id),
     INDEX idx_subtasks_task (task_id)
 );
 
--- 2. 진행도 NULL 허용 + 기존 데이터 정리 (완료는 100, 나머지는 없음)
-ALTER TABLE tasks MODIFY progress TINYINT NULL;
-UPDATE tasks SET progress = CASE WHEN status = 'DONE' THEN 100 ELSE NULL END;
-
--- 3. task_histories.field가 MySQL ENUM이면 새 값 추가 (VARCHAR면 생략)
+-- 7. task_histories.field가 MySQL ENUM이면 새 값 추가 (VARCHAR면 생략)
 -- ALTER TABLE task_histories MODIFY field ENUM('TITLE','CONTENT','IMPORTANCE','DUE_DATE','PROGRESS','STATUS',
 --     'SUBTASK_ADD','SUBTASK_DONE','SUBTASK_UNDONE','SUBTASK_DELETE');
 
--- 4. 조회 성능 (권장)
-CREATE INDEX idx_tasks_team_deleted_status ON tasks (team, deleted_at, status);
+-- 8. 조회 성능
+CREATE INDEX idx_tasks_space_deleted_status ON tasks (space_id, deleted_at, status);
 CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 ```
-- 완료 여부는 기존 `is_admin`, `is_hidden`과 같이 `ENUM('Y','N')` + `YesNoConverter`로 맞춘다.
-- 실제 칼럼 타입(`created_at` 정밀도, `field` 타입)은 운영 DDL을 보고 맞춘다. 저장소에 DDL 파일이 없다.
-- 하위 작업 삭제는 실제 삭제(DELETE)로 한다. 기록은 히스토리 `SUBTASK_DELETE`에 제목으로 남는다.
+- 저장소에 DDL 파일이 없어서 칼럼 타입·제약 이름(`created_at` 정밀도, `field` 타입, 사원번호 유니크 키 이름 등)은 운영 DB의 `SHOW CREATE TABLE`을 보고 맞춘다.
+- 하위 작업 삭제는 실제 삭제로 하고, 기록은 히스토리 `SUBTASK_DELETE`에 제목으로 남긴다.
 
 ### 9.4 단계별 작업 (커밋 단위)
-| 단계 | 작업 | 완료 기준 |
+| 단계 | 커밋 | 완료 기준 |
 |---|---|---|
-| 0 | 10장 결정 사항 확정, 운영 DDL 확인 | 명세서 갱신 |
-| 1 | `- 진행도 자동 계산 전환` : DDL 1~3, `Task` 진행도 규칙 변경, 수정 화면 진행도 입력 제거, 목록 표시 | FR-SUB-05, 11, 12, 15 |
-| 2 | `- 하위 작업` : 엔티티·API·상세 화면, 자동 상태 변경, 히스토리 | FR-SUB-01~04, 06~10, 13 |
-| 3 | `- 업무 등록 하위 작업 입력` | FR-SUB-14 |
-| 4 | `- 보드 조회` : 보드 API·화면(읽기 전용), 메뉴 | FR-BRD-01~09, 14 |
-| 5 | `- 보드 상태 변경` : 드래그 앤 드롭, 되돌리기 | FR-BRD-20~28 |
-| 6 | `- 보드 필터, 스윔레인` | FR-BRD-10, 11 |
-| 7 | `- 요약 조회` : 요약 API·화면, 히스토리 문구 공용화 | FR-SUM-01~07, 10 |
-| 8 | `- 지연 업무, 인덱스` | FR-SUM-08, DDL 4 |
-| 9 | (Could) 기간 선택, WIP 제한, 필터 저장 | FR-SUM-09, FR-BRD-12, 13 |
-| 10 | 11장 시나리오로 수동 확인 | 전 항목 통과 |
+| 0 | 10.2 결정 확정, 운영 DDL 확인, 9.3 SQL 확정 | 명세서 갱신 |
+| 1 | `- 스페이스 엔티티, 권한 검사` | `Space`, `SpaceMember`, `SpaceAccess` |
+| 2 | `- 스페이스 만들기, 초대, 내보내기, 나가기, 주인 넘기기` | FR-SPC-01~12 |
+| 3 | `- 업무를 스페이스 기준으로` | FR-TSK-01~04, 07 |
+| 4 | `- 이메일 로그인, 회원가입 간소화` | FR-MEM-01~09 |
+| 5 | `- 팀, 관리자, 요청 기능 제거` | 5.7 |
+| 6 | `- 진행도 자동 계산 전환` | FR-SUB-05, 11, 12, 15 |
+| 7 | `- 하위 작업` | FR-SUB-01~04, 06~10, 13, 14 |
+| 8 | `- 보드 조회`, `- 보드 상태 변경`, `- 보드 필터, 스윔레인` | 5.5 |
+| 9 | `- 요약 조회`, `- 지연 업무` | 5.6 |
+| 10 | `- 내 업무` | FR-TSK-05, 06 |
+| 11 | (Could) 스페이스 삭제, 기간 선택, WIP 제한, 저장 | 각 C 항목 |
+| 12 | 11장 시나리오로 수동 확인 | 전 항목 통과 |
 
-> 하위 작업을 보드보다 먼저 하는 이유: 보드 카드와 이동 규칙이 새 진행도 규칙에 의존한다.
+> 1~5단계는 DB 이전(9.3의 1~5)과 함께 **한 번에 배포**한다. 중간 상태(팀과 스페이스가 섞인 상태)로는 서버가 `validate`를 통과하지 못한다.
 
 ---
 
-## 10. 결정 필요 사항
+## 10. 결정 사항
 
+### 10.1 확정
+| 내용 | 결정 |
+|---|---|
+| 진행도 | 하위 작업 없으면 없음, 완료면 100, 하위 작업 있으면 완료 비율 |
+| 팀 | 없앰. 스페이스로 대체 |
+| 초대 | 스페이스 주인이 이메일로 초대 |
+| 내보내기 | 스페이스 주인이 함 |
+| 권한 요청·팀 변경 요청 | 없앰 |
+| 히스토리 삭제 | 없앰 (기존 숨김은 유지) |
+| 시스템 관리자 | 없앰 |
+| 회원가입·로그인 | 이름·이메일·비밀번호, 이메일 로그인, 대소문자 무시, 중복 금지 |
+| 이메일 인증 | 보류 (다른 사람 이메일로 가입할 수 있는 위험을 받아들임) |
+| 비밀번호 | 기존 변경 기능만 사용 (찾기·초기화 없음) |
+
+### 10.2 남은 결정 (제안값으로 작성함)
 | # | 질문 | 제안(기본값) |
 |---|---|---|
-| D1 | 관리자의 보드·요약 기본 범위는 전체 팀인가, 관리자 본인 팀인가? | 업무 목록과 같게 **전체** |
-| D2 | 완료·취소 칸을 몇 일치까지 보여 줄까? | **14일** (Jira 기본 2주) |
-| ~~D3~~ | ~~완료 → 다른 칸 이동 시 진행도 기본값~~ | 진행도 직접 입력이 없어져 필요 없음 |
-| D8 | 하위 작업이 모두 완료되면 상위 업무를 자동 완료할까? | **자동 완료** (FR-SUB-07, 기존 규칙과 맞춤. Jira는 자동 완료 안 함) |
-| D9 | 미완료 하위 작업이 남은 업무를 완료로 옮기면? | **막고 안내** (FR-SUB-11) |
-| D10 | 취소된 업무의 하위 작업을 바꿀 수 있게 할까? | **못 바꿈** (FR-SUB-04) |
-| D11 | 하위 작업 삭제는 실제 삭제인가, 숨김(소프트 삭제)인가? | **실제 삭제 + 히스토리 기록** |
-| D4 | "최근 완료" 집계에서 숨김 처리된 히스토리를 셀까? | **세지 않음** (화면에 보이는 이력 기준) |
-| D5 | 중요도 분석·팀 업무량 기준은 미완료만인가, 전체인가? | **미완료만** (Jira는 전체지만 현재 부담을 보기에 적합) |
-| D6 | 팀 업무가 수백 건 이상이면 보드에 상한을 둘까? | 1차는 상한 없음. 칸당 100건 넘으면 "더 보기" 추가 검토 |
-| D7 | 테스트 코드를 이번에 도입할까? (현재 테스트 없음) | 이번에는 도입하지 않고 11장 수동 시나리오로 확인 |
+| D1 | 기존 팀 데이터 이전 | 팀마다 스페이스 1개, 주인 = 그 팀에서 가장 먼저 가입한 회원, 멤버 = 현재 팀원 + 그 팀 업무를 쓴 회원 (9.3) |
+| D2 | 내보낸 사람의 업무 | 스페이스에 남고 "(나감)" 표시, 남은 멤버가 수정 |
+| D3 | 초대할 때 수락 절차 | 없음 (바로 멤버) |
+| D4 | 주인이 퇴사·연락 두절이면 | 관리자가 없으므로 DB에서 직접 `spaces.owner_id`를 바꾼다(운영 절차로 문서화) |
+| D5 | 비밀번호를 잊으면 | 복구 수단 없음. DB에서 직접 초기화(운영 절차로 문서화). 필요하면 나중에 메일 발송 도입 |
+| D6 | 완료·취소 칸 보관 기간 | 14일 |
+| D7 | 최근 완료 집계에서 숨김 히스토리 | 세지 않음 |
+| D8 | 중요도 분석·업무량 기준 | 미완료만 |
+| D9 | 하위 작업이 모두 끝나면 | 상위 업무 자동 완료 |
+| D10 | 미완료 하위 작업이 남았는데 완료로 바꾸면 | 막고 안내 |
+| D11 | 취소 업무의 하위 작업 | 바꿀 수 없음 |
+| D12 | 하위 작업 삭제 | 실제 삭제 + 히스토리 기록 |
+| D13 | 스페이스당 업무가 아주 많을 때 보드 상한 | 1차는 없음. 칸당 100건 넘으면 "더 보기" 검토 |
+| D14 | 테스트 코드 도입 | 이번에는 안 함. 11장 수동 시나리오 |
+| D15 | 담당자 변경("내가 맡기") | 1차 제외. 나간 사람 업무가 많아지면 검토 |
 
 ---
 
 ## 11. 확인 시나리오 (수동)
 
+**회원**
 | # | 시나리오 | 기대 결과 |
 |---|---|---|
-| T1 | 회원 A(ECM1)가 `/board` 접속 | ECM1 업무만, 5칸, 칸별 개수 맞음 |
-| T2 | 회원 A가 `/api/board?team=DB1` 호출 | ECM1 업무만 반환 |
-| T3 | 관리자가 팀 선택 상자에서 DB1 선택 | DB1 업무만 표시 |
-| T4 | 로그아웃 상태로 `/board`, `/api/board` | 로그인 화면 이동 / 401 |
-| T5 | A가 자기 업무(대기중, 하위 작업 없음)를 진행중으로 끌기 | 바로 이동, 진행도 `-`, 히스토리에 STATUS 1건 |
-| T6 | A가 하위 작업 없는 진행중 업무를 완료로 끌기 | 완료 칸, 진행도 100, 히스토리 STATUS·PROGRESS 2건 |
-| T7 | A가 하위 작업 2/5인 업무를 완료로 끌기 | `SUBTASKS_NOT_DONE` 메시지, 원래 칸으로 복귀 |
-| T8 | A가 하위 작업 없는 완료 업무를 진행중으로 끌기 | 진행중 칸, 진행도 `-`, 입력창 없음 |
-| T9 | A가 같은 팀 B의 카드 끌기 시도 | 끌리지 않음. API 직접 호출 시 403 |
-| T10 | 15일 전에 완료된 업무 | 완료 칸에 없음, 업무 목록에는 있음 |
-| T11 | 삭제된 업무 | 보드·요약 건수·지연 목록에 없음. 최근 활동에는 "(삭제됨)", 링크 없음 |
-| T12 | 업무 0건인 팀 요약 | 모든 위젯 "업무가 없습니다.", 오류 없음 |
-| T13 | 최근 7일 카드 | 계산식(5.3)대로 직접 센 값과 같음 |
-| T14 | 제목에 `<script>` 포함 업무 | 보드·요약 모두 글자로만 표시 |
-| T15 | 기존 업무 목록·상세·수정·삭제 | 진행도 입력이 없어진 것 외에는 이전과 같음 (회귀 없음) |
-| T16 | DDL 실행 후 기존 데이터 | 완료 업무는 100, 나머지는 `-` |
-| T17 | 대기중 업무에 하위 작업 3개 추가 | 진행도 0% (0/3), 상태 대기중 그대로 |
-| T18 | T17에서 1개 완료 | 33% (1/3), 상태 진행중, 히스토리 SUBTASK_DONE·PROGRESS·STATUS |
-| T19 | 나머지 2개 완료 | 100%, 상태 완료 |
-| T20 | 완료 업무에 하위 작업 1개 추가 | 75% (3/4), 상태 진행중 |
-| T21 | 하위 작업을 모두 삭제 | 진행도 `-` (완료 상태였으면 100) |
-| T22 | 보류 업무의 하위 작업 모두 완료 | 100%, 상태 보류 그대로 |
-| T23 | 같은 팀 B가 A 업무의 하위 작업 체크 시도 | 체크박스 비활성화. API 직접 호출 시 403 |
-| T24 | 다른 업무의 하위 작업 id로 `PATCH` 호출 | 404 `SUBTASK_NOT_FOUND` |
-| T25 | 마감일 변경 시 사유 없이 저장 | `REASON_REQUIRED` (새 메시지) |
+| T1 | 이름·이메일·비밀번호로 가입 | 가입 성공, 사원번호·팀 입력 없음 |
+| T2 | `Hong@A.com`으로 가입된 상태에서 `hong@a.com ` 가입 | `DUPLICATE_EMAIL` |
+| T3 | `HONG@a.com`으로 로그인 | 성공 |
+| T4 | 비밀번호 5회 틀림 | 15분 잠금, 새 메시지. 15분 뒤 로그인 가능 |
+| T5 | 마이페이지에서 비밀번호 없이 이메일 변경 | 실패. 비밀번호를 넣으면 성공, 새 이메일로 로그인 |
+| T6 | `/admin/requests`, `/api/teams` 접속 | 404 |
+
+**스페이스**
+| # | 시나리오 | 기대 결과 |
+|---|---|---|
+| T10 | A가 스페이스 "통합 검색" 만들기 | A가 주인, 멤버 1명 |
+| T11 | A가 B의 이메일로 초대 | B의 스페이스 목록에 바로 보임 |
+| T12 | 가입 안 된 이메일 / 이미 멤버인 이메일 초대 | `MEMBER_NOT_FOUND` / `ALREADY_SPACE_MEMBER` |
+| T13 | B가 초대 API 호출 | 403 |
+| T14 | C(멤버 아님)가 스페이스 업무 주소 열기 | 403 |
+| T15 | A가 B 내보내기 | B는 다음 요청부터 403, B가 쓴 업무는 남고 "(나감)" 표시 |
+| T16 | A가 나가기 | `OWNER_CANNOT_LEAVE`. B에게 주인을 넘긴 뒤 나가기 성공 |
+| T17 | B(멤버)가 A가 쓴 업무 수정 | 성공, 히스토리에 B로 기록 |
+| T18 | B가 A가 쓴 대기중 업무 삭제 | 403. 주인은 성공 |
+
+**데이터 이전**
+| # | 시나리오 | 기대 결과 |
+|---|---|---|
+| T20 | 이전 후 기존 ECM1팀 회원 로그인 | "ECM1팀" 스페이스가 보이고 기존 업무가 그대로 |
+| T21 | 이전에 ECM1 → DB1로 팀을 옮긴 회원 | ECM1팀·DB1팀 스페이스 둘 다 멤버, 자기 옛 업무가 보임 |
+| T22 | 이전 후 진행도 | 완료 업무 100, 나머지 `-` |
+
+**하위 작업**
+| # | 시나리오 | 기대 결과 |
+|---|---|---|
+| T30 | 대기중 업무에 하위 작업 3개 추가 | 0% (0/3), 대기중 그대로 |
+| T31 | 1개 완료 | 33% (1/3), 진행중, 히스토리 SUBTASK_DONE·PROGRESS·STATUS |
+| T32 | 나머지 2개 완료 | 100%, 완료 |
+| T33 | 완료 업무에 하위 작업 추가 | 75% (3/4), 진행중 |
+| T34 | 하위 작업 모두 삭제 | 진행도 `-` (완료 상태였으면 100) |
+| T35 | 보류 업무의 하위 작업 모두 완료 | 100%, 보류 그대로 |
+| T36 | 다른 업무의 하위 작업 id로 수정 | 404 `SUBTASK_NOT_FOUND` |
+| T37 | 마감일을 사유 없이 변경 | `REASON_REQUIRED` (새 메시지) |
+
+**보드·요약**
+| # | 시나리오 | 기대 결과 |
+|---|---|---|
+| T40 | 보드 접속 | 현재 스페이스 업무만, 5칸, 개수 맞음 |
+| T41 | 하위 작업 없는 진행중 업무를 완료로 끌기 | 완료 칸, 100%, 히스토리 2건 |
+| T42 | 하위 작업 2/5 업무를 완료로 끌기 | `SUBTASKS_NOT_DONE`, 원래 칸으로 |
+| T43 | 하위 작업 없는 완료 업무를 진행중으로 끌기 | 진행중, 진행도 `-` |
+| T44 | 15일 전에 완료된 업무 | 완료 칸에 없음, 업무 목록에는 있음 |
+| T45 | 삭제된 업무 | 보드·요약 건수·지연 목록에 없음. 최근 활동에 "(삭제됨)" |
+| T46 | 업무 0건 스페이스 요약 | 모든 위젯 "업무가 없습니다.", 오류 없음 |
+| T47 | 최근 7일 카드 | 5.6 계산식대로 센 값과 같음 |
+| T48 | 제목에 `<script>`가 들어간 업무 | 모든 화면에서 글자로만 표시 |
+| T49 | 내 업무 화면 | 여러 스페이스에서 내가 쓴 업무가 스페이스 이름과 함께 보임 |
