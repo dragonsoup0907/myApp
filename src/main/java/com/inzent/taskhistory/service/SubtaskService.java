@@ -5,6 +5,7 @@ import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.domain.*;
 import com.inzent.taskhistory.dto.request.SubtaskCreateRequest;
 import com.inzent.taskhistory.dto.request.SubtaskUpdateRequest;
+import com.inzent.taskhistory.dto.response.SubtaskDetailResponse;
 import com.inzent.taskhistory.dto.response.TaskDetailResponse;
 import com.inzent.taskhistory.repository.SubtaskRepository;
 import com.inzent.taskhistory.repository.TaskHistoryRepository;
@@ -27,6 +28,15 @@ public class SubtaskService {
     private final TaskHistoryRepository taskHistoryRepository;
     private final TaskRepository taskRepository;
 
+    // 하위 작업 상세: 상위 업무 정보와 함께
+    @Transactional(readOnly = true)
+    public SubtaskDetailResponse getDetail(Long taskId, Long subtaskId, Member loginMember) {
+        Task task = taskService.findTask(taskId);
+        spaceAccess.requireMember(task.getSpace().getId(), loginMember);
+        Subtask subtask = findSubtask(subtaskId, taskId);
+        return SubtaskDetailResponse.of(subtask, task, spaceAccess.memberIds(task.getSpace().getId()));
+    }
+
     // 하위 작업 추가. 담당자를 고르지 않으면 추가하는 사람
     @Transactional
     public TaskDetailResponse add(Long taskId, Member loginMember, SubtaskCreateRequest request) {
@@ -40,7 +50,7 @@ public class SubtaskService {
             assignee = spaceAccess.requireCurrentMember(spaceId, request.assigneeId());
         }
 
-        subtaskRepository.save(new Subtask(task, assignee, request.title()));
+        subtaskRepository.save(new Subtask(task, assignee, request.title(), request.content()));
         taskHistoryRepository.save(TaskHistory.updated(task, actor, HistoryField.SUBTASK_ADD,
                 null, request.title(), null));
         return recalculate(task, actor, SubtaskChange.ADDED);
@@ -55,9 +65,12 @@ public class SubtaskService {
         Member actor = taskService.findMember(loginMember.getId());
         Subtask subtask = findSubtask(subtaskId, taskId);
 
-        // 제목 수정은 히스토리에 남기지 않는다
+        // 제목·내용 수정은 히스토리에 남기지 않는다
         if (request.title() != null) {
             subtask.rename(request.title());
+        }
+        if (request.content() != null) {
+            subtask.changeContent(request.content());
         }
 
         // 담당자 변경: "API 설계 (홍길동)" → "API 설계 (김철수)"

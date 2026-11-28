@@ -1,4 +1,4 @@
-// 업무 상세: 담당자 바로 변경, 하위 작업(체크·제목·담당자·삭제·추가), 히스토리, 삭제
+// 업무 상세: 담당자 바로 변경, 하위 작업(체크·담당자·삭제·추가, 제목을 누르면 하위 작업 상세), 히스토리, 삭제
 let task = null;
 let me = null;
 let newSubtaskAssignee = null;
@@ -49,7 +49,7 @@ function render(detail) {
         : task.subtasks.map((s, i) => `
             <tr>
                 <td><input type="checkbox" data-check="${i}" ${s.done ? 'checked' : ''}></td>
-                <td><a href="#" data-rename="${i}" title="눌러서 제목 수정">${esc(s.title)}</a></td>
+                <td><a href="${CTX}/tasks/${TASK_ID}/subtasks/${s.id}">${esc(s.title)}</a></td>
                 <td><input data-assignee="${i}" size="16">${s.assignee.left ? ' <span class="left">(나감)</span>' : ''}</td>
                 <td><button type="button" data-delete="${i}">삭제</button></td>
             </tr>`).join('');
@@ -86,17 +86,9 @@ async function save(method, url, body) {
     }
 }
 
-// 하위 작업 체크·제목 수정·삭제
+// 하위 작업 삭제
 document.getElementById('subtasks').addEventListener('click', (e) => {
     const t = e.target;
-    if (t.dataset.rename) {
-        e.preventDefault();
-        const s = task.subtasks[Number(t.dataset.rename)];
-        const title = prompt('하위 작업 제목', s.title);
-        if (title !== null && title.trim() !== '' && title.trim() !== s.title) {
-            save('PATCH', subtaskUrl(s), { title: title.trim() });
-        }
-    }
     if (t.dataset.delete) {
         const s = task.subtasks[Number(t.dataset.delete)];
         if (confirm(`하위 작업 [${s.title}]을 삭제할까요?`)) save('DELETE', subtaskUrl(s));

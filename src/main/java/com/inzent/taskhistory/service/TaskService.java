@@ -64,7 +64,7 @@ public class TaskService {
                 if (item.assigneeId() != null) {
                     subtaskAssignee = spaceAccess.requireCurrentMember(spaceId, item.assigneeId());
                 }
-                subtaskRepository.save(new Subtask(task, subtaskAssignee, item.title()));
+                subtaskRepository.save(new Subtask(task, subtaskAssignee, item.title(), null));
                 taskHistoryRepository.save(TaskHistory.updated(task, writer, HistoryField.SUBTASK_ADD,
                         null, item.title(), null));
                 subtaskCount++;
@@ -196,9 +196,12 @@ public class TaskService {
         return PageResponse.of(content, tasks);
     }
 
-    // 바뀐 항목마다 히스토리 한 건
+    // 바뀐 항목마다 히스토리 한 건. 진행도는 하위 작업·상태로 자동 계산되는 값이라 남기지 않는다
     void saveHistories(Task task, Member actor, List<FieldChange> changes, String reason) {
         for (FieldChange change : changes) {
+            if (change.field() == HistoryField.PROGRESS) {
+                continue;
+            }
             taskHistoryRepository.save(TaskHistory.updated(task, actor, change.field(),
                     change.beforeValue(), change.afterValue(), reason));
         }

@@ -9,7 +9,7 @@ import org.hibernate.type.YesNoConverter;
 
 import java.time.LocalDateTime;
 
-// 업무 아래의 하위 작업. 제목, 담당자, 완료 여부만 가진다
+// 업무 아래의 하위 작업. 제목, 담당자, 내용(선택), 완료 여부를 가진다
 @Entity
 @Table(name = "subtasks")
 @Getter
@@ -31,6 +31,10 @@ public class Subtask {
     @Column(nullable = false, length = 200)
     private String title;
 
+    // 선택 항목. 없으면 null
+    @Column(columnDefinition = "TEXT")
+    private String content;
+
     @Convert(converter = YesNoConverter.class)
     @Column(name = "is_done", nullable = false, columnDefinition = "ENUM('Y','N')")
     private boolean done;
@@ -42,14 +46,20 @@ public class Subtask {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public Subtask(Task task, Member assignee, String title) {
+    public Subtask(Task task, Member assignee, String title, String content) {
         this.task = task;
         this.assignee = assignee;
         this.title = title;
+        this.content = blankToNull(content);
     }
 
     public void rename(String title) {
         this.title = title;
+    }
+
+    // 내용 수정. 빈 글자를 보내면 지운다
+    public void changeContent(String content) {
+        this.content = blankToNull(content);
     }
 
     public void assign(Member assignee) {
@@ -64,5 +74,12 @@ public class Subtask {
         this.done = done;
         this.doneAt = done ? now : null;
         return true;
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value;
     }
 }

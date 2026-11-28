@@ -16,6 +16,14 @@ public class TaskPageController {
         return "tasks/detail";
     }
 
+    // 하위 작업 상세
+    @GetMapping("/{taskId}/subtasks/{subtaskId}")
+    public String subtaskDetail(@PathVariable Long taskId, @PathVariable Long subtaskId, Model model) {
+        model.addAttribute("taskId", taskId);
+        model.addAttribute("subtaskId", subtaskId);
+        return "tasks/subtask";
+    }
+
     @GetMapping("/{taskId}/edit")
     public String editForm(@PathVariable Long taskId, Model model) {
         model.addAttribute("taskId", taskId);

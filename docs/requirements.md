@@ -331,11 +331,11 @@ webapp
 | ID | 요구사항 | 우선 |
 |---|---|---|
 | FR-SUB-01 | 업무 상세 화면에 하위 작업 목록(체크박스 + 제목)과 추가 입력칸을 둔다. | M |
-| FR-SUB-02 | 하위 작업은 제목(필수, 공백 불가, 최대 200자), **담당자(필수)**, 완료 여부를 가진다. 담당자 기본값은 **작성자(하위 작업을 추가하는 사람 = 지금 로그인한 사람)**이고, 담당자 선택(FR-PCK-01~06)으로 바꾼다. 현재 스페이스 멤버만 고를 수 있다. 등록 순서대로 표시한다. | M |
+| FR-SUB-02 | 하위 작업은 제목(필수, 공백 불가, 최대 200자), **담당자(필수)**, 내용(선택, 여러 줄), 완료 여부를 가진다. 담당자 기본값은 **작성자(하위 작업을 추가하는 사람 = 지금 로그인한 사람)**이고, 담당자 선택(FR-PCK-01~06)으로 바꾼다. 현재 스페이스 멤버만 고를 수 있다. 등록 순서대로 표시한다. | M |
 | FR-SUB-03 | 하위 작업 추가·체크·해제·제목 수정·담당자 변경·삭제는 스페이스 멤버 누구나 할 수 있다. 담당자를 바꾸면 히스토리에 "하위 작업 담당자: API 설계 (홍길동 → 김철수)"로 남긴다. 담당자가 나가면 "(나감)" 표시, 멤버 누구나 바꿀 수 있다(FR-TSK-15와 같음). | M |
 | FR-SUB-04 | 없는 업무의 하위 작업은 바꿀 수 없다(`TASK_NOT_FOUND`). | M |
 | FR-SUB-05 | 업무 수정 화면과 `PATCH /api/tasks/{id}`에서 진행도 입력을 없앤다. | M |
-| FR-SUB-06 | 하위 작업이 바뀔 때마다 진행도를 다시 계산하고, 값이 바뀌면 PROGRESS 히스토리를 남긴다(사유 없음). | M |
+| FR-SUB-06 | 하위 작업이 바뀔 때마다 진행도를 다시 계산한다. 진행도는 자동 계산 값이라 **진행도 변경은 히스토리에 남기지 않는다**(업무 상세·최근 활동 모두). | M |
 | FR-SUB-07 | 하위 작업이 모두 완료되면 상위 업무를 완료로 바꾼다. | M |
 | FR-SUB-08 | 완료된 업무에 하위 작업을 추가하거나 체크를 해제하면 상위 업무를 진행중으로 바꾼다. | M |
 | FR-SUB-09 | 대기중 업무의 하위 작업을 처음 완료하면 상위 업무를 진행중으로 바꾼다(기존 "대기중에서 진행도를 올리면 진행중" 규칙을 이어감). | M |
@@ -344,6 +344,10 @@ webapp
 | FR-SUB-13 | 하위 작업 추가·완료·해제·삭제를 히스토리에 남긴다("하위 작업 추가: API 설계"). 제목 수정은 남기지 않는다. | M |
 | FR-SUB-14 | 업무 등록 화면에서 하위 작업을 함께 입력할 수 있다. | S |
 | FR-SUB-15 | 업무 목록·내 업무·보드의 진행도 표시는 위 규칙을 따른다. | M |
+| FR-SUB-16 | **하위 작업 상세 페이지**(`/tasks/{taskId}/subtasks/{subtaskId}`). 업무 상세의 하위 작업 제목을 누르면 열린다. | M |
+| FR-SUB-17 | 하위 작업 상세 맨 위에 **상위 업무**를 보여 준다: 업무 제목(링크), 스페이스(링크), 에픽, 업무 담당자, 진행상태·진행도. | M |
+| FR-SUB-18 | 하위 작업 상세에 제목, 담당자, 완료 여부(완료 시각), 등록일, 내용을 보여 준다. 제목 수정, 담당자 변경(검색 선택, 바로 저장), 완료 체크, 내용 수정(보기 ↔ 입력칸), 삭제를 할 수 있다. 내용을 비우고 저장하면 지운다. | M |
+| FR-SUB-19 | 하위 작업 상세에는 히스토리를 보여 주지 않는다(히스토리는 업무 상세에서 본다). 제목·내용 수정은 히스토리에 남기지 않는다. | M |
 
 **바뀌는 기존 규칙**
 - "진행도를 낮추면 사유 필수"는 없어지고, 사유 필수는 **마감일 변경**에만 남는다. `REASON_REQUIRED` 메시지를 "마감일을 바꿀 때는 변경 사유가 필요합니다."로 바꾼다.
@@ -370,7 +374,7 @@ webapp
 | FR-BRD-21 | 다른 칸에 놓으면 `PATCH /api/tasks/{id}`에 `{status}`를 보낸다. 같은 칸이면 요청하지 않는다. | M |
 | FR-BRD-22 | 실패하면 `showError()`로 보여 주고 카드를 원래 칸으로 되돌린다. | M |
 | FR-BRD-23 | 성공하면 보드를 다시 불러와 개수·정렬·진행도·D-day를 서버 값으로 맞춘다. | M |
-| FR-BRD-24 | 상태 변경은 기존 히스토리 규칙대로 남는다(STATUS, 자동으로 바뀐 PROGRESS 포함). | M |
+| FR-BRD-24 | 상태 변경은 히스토리에 남는다(STATUS. 자동으로 바뀐 진행도는 남기지 않음). | M |
 | FR-BRD-25 | 미완료 하위 작업이 남은 카드를 완료 칸에 놓으면 FR-SUB-11 확인창을 띄운다. 취소하면 원래 칸으로 되돌린다. | M |
 
 **놓은 칸에 따른 상태** (끌기는 칸이 바뀔 때만 요청)
@@ -500,8 +504,9 @@ webapp
 ### 6.4 하위 작업
 | 메서드 · 주소 | 본문 | 응답 |
 |---|---|---|
-| `POST /api/tasks/{taskId}/subtasks` | `{ title, assigneeId? }` (없으면 하위 작업을 추가하는 사람) | 201 `TaskDetailResponse` |
-| `PATCH /api/tasks/{taskId}/subtasks/{subtaskId}` | `{ title?, done?, assigneeId? }` | 200 `TaskDetailResponse` |
+| `GET /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `{ id, title, content, done, assignee, createdAt, doneAt, task: { id, title, status, progress, space, epic, assignee, version } }` (하위 작업 상세) |
+| `POST /api/tasks/{taskId}/subtasks` | `{ title, assigneeId?, content? }` (담당자가 없으면 하위 작업을 추가하는 사람) | 201 `TaskDetailResponse` |
+| `PATCH /api/tasks/{taskId}/subtasks/{subtaskId}` | `{ title?, done?, assigneeId?, content? }` (내용을 빈 글자로 보내면 지움) | 200 `TaskDetailResponse` |
 | `DELETE /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `TaskDetailResponse` |
 
 - 권한: 스페이스 멤버. 응답을 업무 상세 전체로 돌려줘서 진행도·상태·히스토리를 한 번에 다시 그린다.
@@ -705,6 +710,18 @@ webapp
 [새 하위 작업________] [김철수 ▼] [추가]
 ```
 
+### 7.6-1 하위 작업 상세 (`/tasks/{taskId}/subtasks/{subtaskId}`)
+```
+하위 작업 상세
+[상위 업무]  업무: 배치 개선(링크) · 스페이스: 통합 검색 · 에픽: 검색 개편 · 담당자: 홍길동 · 진행중 · 40%
+제목     API 설계                 [제목 수정]
+담당자   [김철수        ]          ← 누르면 멤버 검색, 고르면 바로 저장
+완료     [x] 완료  2026-11-28 10:00 완료
+등록일   2026-11-27 09:00
+내용     (여러 줄 글)              [내용 수정]
+[삭제]  상위 업무로
+```
+
 ### 7.7 업무 등록 (추가 부분)
 ```
 에픽 *   [에픽을 선택하세요          ]   ← 누르면 에픽 선택창
@@ -778,7 +795,7 @@ webapp
 |---|---|---|
 | domain | `Space` | 이름, 주인(`ManyToOne` LAZY), `createdAt`. `rename()`, `changeOwner()`, `isOwner(memberId)` |
 | domain | `SpaceMember` | 스페이스·회원(`ManyToOne` LAZY), `joinedAt` |
-| domain | `Subtask` | 업무·담당자(`ManyToOne` LAZY), 제목, 완료 여부, `createdAt`. `assign(member)` |
+| domain | `Subtask` | 업무·담당자(`ManyToOne` LAZY), 제목, 내용, 완료 여부, `doneAt`, `createdAt`. `assign(member)`, `changeContent()` |
 | domain | `Epic` | 스페이스(`ManyToOne` LAZY), 이름, 설명, `createdAt`. `update(name, description)` |
 | domain | `DeletionLog`, `DeletionTarget`(enum `TASK`, `EPIC`) | 스페이스, 종류, 제목, 에픽 이름, 지운 사람, `deletedAt`. 수정 없음 |
 | repository | `SpaceRepository`, `SpaceMemberRepository`, `SubtaskRepository`, `EpicRepository`, `DeletionLogRepository` | |
@@ -790,7 +807,7 @@ webapp
 | controller.page | `SpacePageController` | `/spaces`, `/spaces/{id}/{tab}`(모두 `spaces/space.jsp`, 처음 열 탭을 모델로 넘김), `/my-tasks` 화면 |
 | dto | `SpaceCreateRequest`, `SpaceUpdateRequest`, `InviteRequest`, `OwnerChangeRequest`, `EpicCreateRequest`, `EpicUpdateRequest`, `SubtaskCreateRequest`, `SubtaskUpdateRequest`, `BoardSearchCondition`, `EpicResponse`, `SpaceResponse`, `SpaceMemberResponse`, `BoardResponse`, `SummaryResponse`, `WeeklyReportResponse`, `MyTaskResponse` | record |
 | common | `EmailNormalizer` | 앞뒤 공백 제거 + 소문자 (`PasswordPolicy`처럼 작은 클래스) |
-| views / js | `spaces/list.jsp`·`space-list.js`, `spaces/space.jsp`(탭 화면 한 장)·`space.js`(탭 전환, 주소 바꾸기, 업무 탭의 보기 전환과 공통 필터), 탭 내용 JS `board.js`·`task-list.js`(업무 탭의 두 보기)·`summary.js`·`epics.js`·`members.js`, `my-tasks.jsp`·`my-tasks.js` | 탭 내용 JS는 `space.jsp`에서 모두 불러 두고, 탭을 열 때 각 파일의 `load()`를 부른다 |
+| views / js | `tasks/subtask.jsp`·`subtask-detail.js`(하위 작업 상세), `spaces/list.jsp`·`space-list.js`, `spaces/space.jsp`(탭 화면 한 장)·`space.js`(탭 전환, 주소 바꾸기, 업무 탭의 보기 전환과 공통 필터), 탭 내용 JS `board.js`·`task-list.js`(업무 탭의 두 보기)·`summary.js`·`epics.js`·`members.js`, `my-tasks.jsp`·`my-tasks.js` | 탭 내용 JS는 `space.jsp`에서 모두 불러 두고, 탭을 열 때 각 파일의 `load()`를 부른다 |
 
 **변경**
 | 파일 | 내용 |
@@ -887,6 +904,8 @@ public class SpaceAccess {
 | 회원가입·로그인 | 이름·이메일·비밀번호, 이메일 로그인, 대소문자 무시, 중복 금지 |
 | 주간보고 | 주 시작 월요일, 기본 범위 내 업무, 완료한 업무와 완료한 하위 작업만, 5.6 형식. 남의 업무 안에서 내가 완료한 하위 작업도 업무와 함께 넣음 |
 | 에픽 | 업무마다 필수. 주제라 담당자 없음. 등록·검색·수정·삭제 |
+| 하위 작업 상세 | 별도 페이지. 상위 업무 정보 + 제목·담당자·완료·내용. 히스토리는 보여 주지 않음 |
+| 진행도 히스토리 | 남기지 않는다 (자동 계산 값) |
 | 기본 에픽 | 자동으로 만들지 않는다. 새 스페이스는 에픽이 없고, 첫 업무를 등록할 때 에픽 선택창에서 만든다 |
 | 담당자 | 업무·하위 작업 모두 필수, 기본값은 둘 다 작성자(만드는 사람), 멤버 누구나 수정. 담당자 선택은 검색형, 에픽 선택은 선택창(5.3-2) |
 | 나간 담당자 | 그대로 두고 "(나감)" 표시, 멤버 누구나 담당자 변경 |
@@ -962,7 +981,7 @@ public class SpaceAccess {
 | # | 시나리오 | 기대 결과 |
 |---|---|---|
 | T30 | 대기중 업무에 하위 작업 3개 추가 | 0% (0/3), 대기중 그대로 |
-| T31 | 1개 완료 | 33% (1/3), 진행중, 히스토리 SUBTASK_DONE·PROGRESS·STATUS |
+| T31 | 1개 완료 | 33% (1/3), 진행중, 히스토리 SUBTASK_DONE·STATUS (진행도 변경은 안 남음) |
 | T32 | 나머지 2개 완료 | 100%, 완료 |
 | T33 | 완료 업무에 하위 작업 추가 | 75% (3/4), 진행중 |
 | T34 | 하위 작업 모두 삭제 | 진행도 `-` (완료 상태였으면 100) |

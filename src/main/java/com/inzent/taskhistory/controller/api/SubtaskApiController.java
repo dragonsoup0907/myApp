@@ -4,6 +4,7 @@ import com.inzent.taskhistory.common.LoginCheckInterceptor;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.request.SubtaskCreateRequest;
 import com.inzent.taskhistory.dto.request.SubtaskUpdateRequest;
+import com.inzent.taskhistory.dto.response.SubtaskDetailResponse;
 import com.inzent.taskhistory.dto.response.TaskDetailResponse;
 import com.inzent.taskhistory.service.SubtaskService;
 import jakarta.validation.Valid;
@@ -28,7 +29,15 @@ public class SubtaskApiController {
         return subtaskService.add(taskId, loginMember, request);
     }
 
-    // 하위 작업 수정: 제목, 완료 여부, 담당자 (멤버)
+    // 하위 작업 상세 (멤버)
+    @GetMapping("/{subtaskId}")
+    public SubtaskDetailResponse detail(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
+                                        @PathVariable Long taskId,
+                                        @PathVariable Long subtaskId) {
+        return subtaskService.getDetail(taskId, subtaskId, loginMember);
+    }
+
+    // 하위 작업 수정: 제목, 내용, 완료 여부, 담당자 (멤버)
     @PatchMapping("/{subtaskId}")
     public TaskDetailResponse update(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId,
