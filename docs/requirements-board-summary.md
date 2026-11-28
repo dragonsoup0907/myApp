@@ -3,9 +3,9 @@
 | 항목 | 내용 |
 |---|---|
 | 대상 시스템 | taskhistory (업무 이력 관리) |
-| 추가 기능 | 업무 보드(Jira Board 방식), 프로젝트 요약(Jira Summary 방식) |
+| 추가 기능 | 업무 보드(Jira Board 방식), 프로젝트 요약(Jira Summary 방식), 하위 작업과 진행도 자동 계산(Jira Sub-task 방식) |
 | 작성일 | 2026-11-28 |
-| 상태 | 초안 (10장 "결정 필요 사항" 확정 후 구현 시작) |
+| 상태 | 초안 v2 (하위 작업·진행도 변경 반영. 10장 "결정 필요 사항" 확정 후 구현 시작) |
 
 ---
 
@@ -16,11 +16,13 @@
 
 - **보드**: 진행상태별 칸에 업무 카드를 늘어놓고, 카드를 끌어 다른 칸에 놓으면 진행상태가 바뀐다.
 - **요약**: 팀 업무 현황(상태 분포, 중요도, 팀원별 업무량, 최근 활동, 마감 임박·지연)을 한 화면에서 본다.
+- **하위 작업**: 업무 아래에 하위 작업을 등록하고, 진행도는 직접 입력하지 않고 하위 작업 완료 비율로 계산한다.
 
 ### 1.2 범위
 | 포함 | 제외 |
 |---|---|
-| 상태 칸 보드 조회, 드래그로 상태 변경 | 스프린트, 백로그, 에픽, 하위 작업 |
+| 상태 칸 보드 조회, 드래그로 상태 변경 | 스프린트, 백로그, 에픽 |
+| 하위 작업 등록·완료 체크·삭제, 진행도 자동 계산 | 하위 작업의 담당자·마감일·상태(하위 작업은 제목과 완료 여부만) |
 | 빠른 필터, 스윔레인(행 구분) | 칸 안에서 카드 순서를 직접 바꾸기(Rank) |
 | 팀 요약 대시보드 | 칸 추가·이름 변경 같은 보드 설정 화면 |
 | 기존 권한·히스토리 규칙 그대로 적용 | AI 요약(Atlassian Intelligence 방식, LLM 연동) |
@@ -28,8 +30,8 @@
 
 ### 1.3 반드시 지킬 원칙
 1. **기술 스택은 바꾸지 않는다.** 새 라이브러리를 추가하지 않는다(차트·드래그 라이브러리 포함).
-2. **DB 테이블을 바꾸지 않는다.** `hbm2ddl.auto=validate`이므로 칼럼을 추가하면 운영 DDL도 함께 바꿔야 한다. 이번 범위는 기존 칼럼만 쓴다(인덱스 추가는 권장, 9.3 참고).
-3. **업무 변경 규칙은 `Task.update()` 한 곳에만 둔다.** 보드에서 상태를 바꿔도 기존 `PATCH /api/tasks/{id}`를 호출하므로 진행도·상태 자동 맞춤, 사유 필수, 히스토리 기록이 그대로 적용된다.
+2. **DB 변경은 하위 작업에 필요한 만큼만 한다.** 보드·요약은 기존 칼럼만 쓴다. 하위 작업 때문에 테이블 1개 추가, `tasks.progress` NULL 허용 변경이 필요하다. `hbm2ddl.auto=validate`이므로 운영 DDL을 코드 배포 전에 먼저 실행한다(9.3 참고).
+3. **업무 변경 규칙은 `Task` 엔티티에만 둔다.** 보드에서 상태를 바꿔도 기존 `PATCH /api/tasks/{id}`를 호출하고, 하위 작업이 바뀌어도 진행도·상태 계산은 `Task` 메서드가 한다. 히스토리 기록도 같은 트랜잭션에서 남긴다.
 4. **권한 규칙은 업무 목록과 같다.** 일반 회원은 자기 팀, 관리자는 전체 팀. 수정은 작성자·관리자.
 
 ---
@@ -101,11 +103,12 @@ webapp
 |---|---|---|
 | 칸(Column) | 칸 하나가 하나 이상의 상태에 연결. 카드를 옮기면 상태 전환(Transition) | **적용.** 칸 = `TaskStatus` 5개, 고정 |
 | 카드 | 키, 요약, 담당자 아바타, 우선순위 아이콘, 기한, 라벨 등 | **적용.** 제목, 작성자, 중요도, 진행도, 마감일·D-day |
-| 드래그 앤 드롭 | 전환 화면(Transition screen)이 있으면 옮길 때 입력창이 뜸 | **적용.** 진행도·사유가 필요할 때만 입력창 (5.2) |
+| 드래그 앤 드롭 | 전환 화면(Transition screen)이 있으면 옮길 때 입력창이 뜸 | **적용.** 입력창 없이 바로 이동, 막히는 이동은 오류 안내 (5.2) |
 | 칸별 개수 / WIP 제한 | 칸 머리에 개수, 제한 초과 시 빨간 표시 | 개수는 **적용**, WIP 제한은 선택(Could) |
 | 스윔레인 | 담당자, 에픽, 우선순위, 쿼리별로 가로 줄 구분 | **적용.** 없음 / 작성자 / 중요도 |
 | 빠른 필터 | "내 이슈만", "최근 업데이트" 등 버튼 토글 | **적용.** 내 업무, 마감 임박, 지연, 중요도, 검색어 |
 | 완료 칸 숨김 | Kanban은 기본적으로 오래된 완료 이슈를 보드에서 숨김(기본 2주) | **적용.** 완료·취소는 최근 14일 수정분만 |
+| 하위 작업 / 진행률 | 하위 작업 완료 비율로 상위 진행률 표시 | **적용.** 3.4, 5.4 |
 | 칸 안 순서(Rank) | 끌어서 우선순위 순서 지정 | **제외.** 순서 칼럼이 없음. 중요도 → 마감일 순 고정 정렬 |
 | 백로그·스프린트 | Scrum 전용 | **제외** |
 | 카드 상세 패널 | 카드 클릭 시 오른쪽 패널 | 기존 업무 상세 화면으로 이동 |
@@ -133,6 +136,18 @@ webapp
 | Assignee | `Task.writer` (작성자 = 담당자) |
 | Due date | `Task.dueDate`, `Task.dDay()` |
 | Activity / History | `TaskHistory` (숨김 제외) |
+| Sub-task / Child work item | `Subtask` (새로 추가, 제목 + 완료 여부) |
+| Progress (하위 작업 완료 비율) | `Task.progress` (직접 입력 → 자동 계산으로 변경) |
+
+### 3.4 진행도 방식 차이 (Jira 하위 작업)
+| 항목 | Jira | 현재 앱 | 변경 후 |
+|---|---|---|---|
+| 진행도 입력 | 직접 입력하는 % 칸 없음 | 사용자가 0~100 직접 입력 | **직접 입력 없음** |
+| 진행도 계산 | 하위 작업 중 완료된 비율 | 입력값 그대로 | 하위 작업 있음: 완료 비율 / 없음: 진행도 없음, 완료 상태면 100 |
+| 하위 작업 | 상위 업무 아래 등록, 각자 상태·담당자 있음 | 없음 | 제목 + 완료 여부만 |
+| 하위 작업이 모두 끝나면 | 상위 상태는 그대로 (자동화 규칙을 따로 만들어야 바뀜) | - | 상위 업무를 **자동으로 완료** (현재 앱의 "진행도 100이면 완료" 규칙을 이어감) |
+
+> 이 표의 Jira 동작은 공식 문서로 다시 확인하지 않은 내용이다.
 
 ---
 
@@ -160,7 +175,7 @@ webapp
 | FR-BRD-01 | 메뉴에 "보드"를 추가하고 `/board` 화면을 제공한다. | M |
 | FR-BRD-02 | 칸은 대기중 → 진행중 → 보류 → 완료 → 취소 순서로 5개 고정이다. | M |
 | FR-BRD-03 | 칸 머리에 상태 이름과 카드 개수를 표시한다. | M |
-| FR-BRD-04 | 카드에 제목, 작성자 이름, 중요도(상/중/하), 진행도(%, 막대), 마감일, D-day를 표시한다. D-day가 `delay`면 기존 `.delay` 스타일(빨간 굵은 글씨)을 쓴다. | M |
+| FR-BRD-04 | 카드에 제목, 작성자 이름, 중요도(상/중/하), 진행도, 마감일, D-day를 표시한다. 하위 작업이 있으면 "하위 작업 2/5"와 진행도 막대를, 없으면 진행도를 표시하지 않는다(완료 칸은 100%). D-day가 `delay`면 기존 `.delay` 스타일(빨간 굵은 글씨)을 쓴다. | M |
 | FR-BRD-05 | 삭제된 업무(`deletedAt` 있음)는 표시하지 않는다. | M |
 | FR-BRD-06 | 완료·취소 칸은 최근 14일 안에 수정된 업무만 보여 준다. 칸 아래에 "그 이전 업무는 업무 목록에서 확인" 안내와 목록 링크를 둔다. | M |
 | FR-BRD-07 | 칸 안 카드는 중요도(상→하), 마감일(빠른 순), 수정일(최신 순) 순서로 정렬한다. | M |
@@ -180,23 +195,19 @@ webapp
 | FR-BRD-21 | HTML5 기본 Drag and Drop API로 구현한다(라이브러리 없음). 끌고 있는 동안 놓을 수 있는 칸을 강조한다. | M |
 | FR-BRD-22 | 카드를 다른 칸에 놓으면 기존 `PATCH /api/tasks/{id}`를 호출한다. 새 상태 변경 API는 만들지 않는다. | M |
 | FR-BRD-23 | 입력이 필요 없는 이동은 확인창 없이 바로 바꾼다(아래 표). | M |
-| FR-BRD-24 | 진행도·사유가 필요한 이동은 입력창을 띄운다. 취소하면 카드를 원래 칸으로 되돌린다. | M |
+| FR-BRD-24 | 진행도를 직접 입력하지 않으므로 이동할 때 입력창은 없다. 막히는 이동은 아래 표대로 오류 메시지를 보여 준다. | M |
 | FR-BRD-25 | 서버 오류(권한, 규칙 위반, 없음)는 `showError()`로 보여 주고 카드를 원래 칸으로 되돌린다. | M |
 | FR-BRD-26 | 성공하면 보드를 다시 불러와 개수·정렬·D-day를 서버 값으로 맞춘다. | M |
 | FR-BRD-27 | 같은 칸에 놓으면 아무 요청도 보내지 않는다. | M |
 | FR-BRD-28 | 상태 변경은 기존 히스토리 규칙대로 `TaskHistory`에 남는다(STATUS, 자동으로 바뀐 PROGRESS 포함). | M |
 
-**이동별 처리 (`Task.update()` 규칙에서 도출)**
+**이동별 처리 (5.4 진행도 규칙에서 도출)** — 보내는 값은 모두 `{status}` 하나
 
-| 출발 → 도착 | 보낼 값 | 입력창 | 이유 |
-|---|---|---|---|
-| 아무 칸 → 완료 | `{status: DONE}` | 없음 | 서버가 진행도를 100으로 맞춤 |
-| 대기중 → 진행중 | `{status: IN_PROGRESS}` | 없음 | 진행도 그대로 허용 |
-| 대기중·진행중·보류 ↔ 대기중·진행중·보류·취소 | `{status}` | 없음 | 진행도 100 미만이면 허용 |
-| **완료 → 완료 외 칸** | `{status, progress, reason}` | **진행도(0~99) + 변경 사유** | 진행도 100이면 완료여야 하고(`INVALID_PROGRESS_STATUS`), 진행도를 낮추면 사유 필수(`REASON_REQUIRED`) |
-
-- 입력창은 진행도 숫자(0~99, 기본값 90)와 사유(필수, 최대 500자)를 받는다. 화면 검증 후 서버 검증도 그대로 받는다.
-- 입력창은 `<dialog>` 요소로 만든다(라이브러리 없음).
+| 출발 → 도착 | 하위 작업 없음 | 하위 작업 있음 |
+|---|---|---|
+| 아무 칸 → 완료 | 이동, 진행도 100 | 모두 완료면 이동. **미완료가 남으면 막음** (`SUBTASKS_NOT_DONE`) |
+| 완료 → 완료 외 칸 | 이동, 진행도 없음으로 | 이동, 진행도는 완료 비율 그대로 |
+| 그 외 이동 | 이동 | 이동 |
 
 ### 5.3 요약
 
@@ -224,6 +235,44 @@ webapp
 | 지연 | `dueDate < 오늘`, 상태가 완료·취소가 아님 (`Task.dDay()`가 `delay`인 업무와 같음) |
 | 미완료 | 상태가 대기중·진행중·보류 |
 
+### 5.4 하위 작업과 진행도
+
+**진행도 규칙** (기존 "사용자가 0~100 입력" 규칙을 대체한다)
+
+| 경우 | 진행도 | 화면 표시 |
+|---|---|---|
+| 하위 작업 없음, 완료가 아님 | 없음 (`null`) | `-` |
+| 하위 작업 없음, 완료 | 100 | `100%` |
+| 하위 작업 있음 | `완료 하위 작업 수 ÷ 전체 하위 작업 수 × 100` (반올림) | `40% (2/5)` |
+
+**요구사항**
+
+| ID | 요구사항 | 우선 |
+|---|---|---|
+| FR-SUB-01 | 업무 상세 화면에 하위 작업 목록(체크박스 + 제목)과 추가 입력칸을 둔다. | M |
+| FR-SUB-02 | 하위 작업은 제목(필수, 공백 불가, 최대 200자)과 완료 여부만 가진다. 등록 순서대로 표시한다. | M |
+| FR-SUB-03 | 하위 작업 추가·완료 체크·체크 해제·제목 수정·삭제는 업무 작성자와 관리자만 할 수 있다. 다른 사람에게는 체크박스를 비활성화하고 버튼을 보이지 않는다. | M |
+| FR-SUB-04 | 삭제된 업무, 취소 상태 업무의 하위 작업은 바꿀 수 없다 (`TASK_NOT_FOUND`, `TASK_CANCELED`). | M |
+| FR-SUB-05 | 업무 수정 화면과 `PATCH /api/tasks/{id}`에서 진행도 입력을 없앤다. | M |
+| FR-SUB-06 | 하위 작업이 바뀔 때마다 진행도를 다시 계산하고, 값이 바뀌면 PROGRESS 히스토리를 남긴다(사유 없음). | M |
+| FR-SUB-07 | 하위 작업이 **모두 완료**되면 상위 업무가 대기중·진행중이면 **완료**로 바꾼다. | M |
+| FR-SUB-08 | 완료된 업무에 하위 작업을 추가하거나 체크를 해제하면 상위 업무를 **진행중**으로 바꾼다. | M |
+| FR-SUB-09 | 대기중 업무의 하위 작업을 처음 완료하면 상위 업무를 **진행중**으로 바꾼다 (기존 "대기중에서 진행도를 올리면 진행중" 규칙을 이어감). | M |
+| FR-SUB-10 | 보류·취소 업무는 하위 작업이 바뀌어도 상태를 자동으로 바꾸지 않는다(진행도만 다시 계산). | M |
+| FR-SUB-11 | 미완료 하위 작업이 남은 업무는 완료로 바꿀 수 없다(보드 이동, 업무 수정 모두). 오류 `SUBTASKS_NOT_DONE`. | M |
+| FR-SUB-12 | 마지막 하위 작업을 삭제하면 진행도는 "없음"이 된다(완료 상태면 100). | M |
+| FR-SUB-13 | 하위 작업 추가·완료·해제·삭제를 히스토리에 남긴다. 업무 상세 히스토리에 "하위 작업 추가: API 설계"처럼 표시한다. 제목 수정은 히스토리에 남기지 않는다. | M |
+| FR-SUB-14 | 업무 등록 화면에서 하위 작업을 함께 입력할 수 있다. | S |
+| FR-SUB-15 | 업무 목록 진행도 칸은 위 화면 표시 규칙을 따른다. | M |
+
+**바뀌는 기존 규칙**
+- "진행도를 낮추면 변경 사유 필수"는 사용자가 진행도를 직접 바꾸지 않으므로 없어진다. 사유 필수는 **마감일 변경**에만 남는다. `REASON_REQUIRED` 메시지를 "마감일을 바꿀 때는 변경 사유가 필요합니다."로 바꾼다.
+- "진행도 100 ⇔ 완료" 규칙은 "완료면 진행도 100"으로 바뀐다. 하위 작업이 모두 끝난 업무를 사용자가 보류·진행중으로 옮기는 것은 허용한다(진행도 100% 표시).
+- `INVALID_PROGRESS_STATUS`는 더 이상 쓰지 않으므로 지운다.
+
+**기존 데이터 처리**
+- 기존 업무는 하위 작업이 없으므로 완료 업무는 100, 나머지는 진행도 "없음"으로 바꾼다. 이전 진행도 값은 히스토리에 남아 있다.
+
 ---
 
 ## 6. API 명세 (초안)
@@ -250,6 +299,7 @@ webapp
       "cards": [
         {
           "id": 12, "title": "배치 개선", "progress": 40,
+          "subtaskDone": 2, "subtaskTotal": 5,
           "importance": "HIGH", "writer": { "id": 3, "name": "홍길동" },
           "dueDate": "2026-12-01", "dDay": "D-3",
           "updatedAt": "2026-11-27T10:00:00",
@@ -261,12 +311,14 @@ webapp
 }
 ```
 - `columns`는 항상 5개, FR-BRD-02 순서.
+- `progress`는 하위 작업이 없고 완료가 아니면 `null`. `subtaskTotal`이 0이면 하위 작업 없음.
 - `movable` = 관리자이거나 작성자. 화면 표시용이며 실제 권한 검사는 `PATCH`에서 한다.
 - 스윔레인은 화면에서 `cards`를 묶어 그린다(서버 변경 없음).
 - 보드는 페이지를 나누지 않는다. 팀당 업무 수가 많아지면 10장 결정 항목 참고.
 
 ### 6.2 상태 변경 — 기존 `PATCH /api/tasks/{taskId}` 재사용
-변경 없음. 보낼 값은 5.2 표 참고. 오류는 기존 `FORBIDDEN`, `TASK_NOT_FOUND`, `INVALID_PROGRESS_STATUS`, `REASON_REQUIRED`, `VALIDATION_FAILED`.
+요청 본문에서 `progress`를 뺀다(FR-SUB-05). 보드는 `{status}`만 보낸다. 오류는 `FORBIDDEN`, `TASK_NOT_FOUND`, `REASON_REQUIRED`(마감일 변경), `SUBTASKS_NOT_DONE`(새로 추가), `VALIDATION_FAILED`.
+`TaskDetailResponse`에 `subtasks: [{ id, title, done }]`를 추가하고, `progress`는 `null`이 될 수 있다(`TaskListResponse`도 같음).
 
 ### 6.3 `GET /api/summary` — 요약 조회
 | 파라미터 | 타입 | 설명 |
@@ -302,6 +354,17 @@ webapp
 |---|---|
 | `GET /board` | `board.jsp` |
 | `GET /summary` | `summary.jsp` |
+
+### 6.5 하위 작업 API (작성자, 관리자)
+| 메서드 · 주소 | 본문 | 응답 |
+|---|---|---|
+| `POST /api/tasks/{taskId}/subtasks` | `{ "title": "API 설계" }` | 201 `TaskDetailResponse` |
+| `PATCH /api/tasks/{taskId}/subtasks/{subtaskId}` | `{ "title"?: "...", "done"?: true }` 보낸 항목만 변경 | 200 `TaskDetailResponse` |
+| `DELETE /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `TaskDetailResponse` |
+
+- 응답을 업무 상세 전체로 돌려줘서 화면이 진행도·상태·히스토리를 한 번에 다시 그린다(기존 업무 수정 API와 같은 방식).
+- 오류: `FORBIDDEN`, `TASK_NOT_FOUND`, `SUBTASK_NOT_FOUND`(새로 추가, 다른 업무의 하위 작업 id 포함), `TASK_CANCELED`(새로 추가), `VALIDATION_FAILED`.
+- `POST /api/tasks`(업무 등록)에 `subtasks: ["제목", ...]`를 선택 항목으로 추가한다(FR-SUB-14).
 
 ---
 
@@ -345,11 +408,11 @@ webapp
 | ID | 요구사항 |
 |---|---|
 | NFR-01 | 새 라이브러리(Maven 의존성, CDN 스크립트 포함)를 추가하지 않는다. |
-| NFR-02 | DB 스키마(테이블·칼럼)를 바꾸지 않는다. |
+| NFR-02 | DB 스키마 변경은 9.3에 적은 것만 한다. 운영 DDL을 코드 배포 전에 먼저 실행한다(`validate` 때문에 순서가 바뀌면 서버가 시작되지 않음). |
 | NFR-03 | 보드·요약 API는 팀당 업무 500건 기준 1초 안에 응답한다. N+1 조회를 만들지 않는다(작성자는 `join fetch`, 집계는 `group by`). |
 | NFR-04 | 화면에 넣는 모든 사용자 입력 값은 `esc()`로 처리한다(XSS 방지). |
 | NFR-05 | 권한은 서버에서 검사한다. 화면의 `movable`, 팀 선택 상자 숨김은 표시용이다. |
-| NFR-06 | 최신 Chrome·Edge에서 동작한다(HTML5 DnD, `<dialog>`, `conic-gradient`). |
+| NFR-06 | 최신 Chrome·Edge에서 동작한다(HTML5 DnD, `conic-gradient`). |
 | NFR-07 | 2장 코딩·주석 스타일을 따른다. 코드 주석에 요구사항 번호를 쓰지 않는다. |
 | NFR-08 | 동시에 같은 업무를 바꾸면 마지막 요청이 반영된다(기존과 같음, 낙관적 잠금 없음). 이동 후 보드를 다시 불러와 최신 값을 보여 준다. |
 
@@ -373,7 +436,21 @@ webapp
 | 새 파일 | `WEB-INF/views/board.jsp`, `summary.jsp` | 화면 |
 | 새 파일 | `static/js/board.js`, `summary.js` | 화면 JS |
 | 변경 | `WEB-INF/views/common/nav.jsp` | "보드", "요약" 메뉴 |
-| 변경 | `static/js/common.js` | 히스토리 문구 함수(`historyText`, `valueText`)를 `task-detail.js`에서 옮겨 공용화 (요약 최근 활동에서 재사용) |
+| 변경 | `static/js/common.js` | 히스토리 문구 함수(`historyText`, `valueText`)를 `task-detail.js`에서 옮겨 공용화 (요약 최근 활동에서 재사용). 진행도 표시 함수 추가(`null`이면 `-`), `LABELS.field`에 하위 작업 항목 추가 |
+| 새 파일 | `domain/Subtask.java` | 엔티티 (`task` ManyToOne LAZY, `title`, `done`, `createdAt`). `TaskHistory`처럼 `Task`가 아닌 하위 작업 쪽에서만 참조한다 |
+| 새 파일 | `repository/SubtaskRepository.java` | 업무별 목록, 업무별 전체·완료 건수 |
+| 새 파일 | `service/SubtaskService.java` | 추가·수정·삭제 → `Task.recalculateProgress()` 호출 → 히스토리 저장 |
+| 새 파일 | `controller/api/SubtaskApiController.java` | 6.5 API |
+| 새 파일 | `dto/request/SubtaskCreateRequest.java`, `SubtaskUpdateRequest.java` | record |
+| 변경 | `domain/Task.java` | `progress`를 `Integer`(NULL 허용)로. `update()`에서 진행도 인자 제거, 완료 시 100·완료 해제 시 하위 작업 기준 재계산, 미완료 하위 작업 있으면 완료 금지. `recalculateProgress(int total, int done)` 추가 — 바뀐 항목을 `List<FieldChange>`로 돌려줌(기존 `update()`와 같은 방식) |
+| 변경 | `domain/HistoryField.java` | `SUBTASK_ADD`, `SUBTASK_DONE`, `SUBTASK_UNDONE`, `SUBTASK_DELETE` 추가 (값 칼럼에 하위 작업 제목) |
+| 변경 | `common/ErrorCode.java` | `SUBTASKS_NOT_DONE`, `SUBTASK_NOT_FOUND`, `TASK_CANCELED` 추가, `INVALID_PROGRESS_STATUS` 제거, `REASON_REQUIRED` 메시지 변경 |
+| 변경 | `dto/request/TaskUpdateRequest.java`, `TaskCreateRequest.java` | 수정에서 `progress` 제거, 등록에 `subtasks` 추가 |
+| 변경 | `dto/response/TaskDetailResponse.java`, `TaskListResponse.java` | `progress` `Integer`, 상세에 `subtasks` 추가 |
+| 변경 | `service/TaskService.java` | 등록 시 하위 작업 저장, 수정 시 하위 작업 건수를 `Task.update()`에 전달 |
+| 변경 | `tasks/form.jsp`, `task-form.js` | 진행도 입력 제거, 등록 화면에 하위 작업 입력 |
+| 변경 | `tasks/detail.jsp`, `task-detail.js` | 하위 작업 목록·체크·추가·삭제 |
+| 변경 | `task-list.js` | 진행도 `null` 표시 |
 
 > 팀 결정 로직(관리자면 요청 팀 또는 전체, 회원이면 자기 팀)은 `TaskService.list`, `BoardService`, `SummaryService`에서 같다. 세 곳에 복사하지 않도록 작은 공통 메서드로 뺀다(위치는 구현 시 `Member`의 메서드 또는 service 내부 메서드 중 택1).
 
@@ -403,23 +480,51 @@ List<SummaryResponse.StatusCount> countByStatus(@Param("team") Team team);
 - 마감 임박·지연(`due`) 필터는 `dueDate` 범위 조건으로 쿼리에 넣는다.
 - 정렬(FR-BRD-07)은 중요도 enum 순서가 문자열 정렬과 다르므로 서비스에서 `Comparator`로 정렬하거나 JPQL `case when`으로 정렬한다.
 
-### 9.3 DB 인덱스 (권장, 칼럼 변경 아님)
+### 9.3 DB 변경 (코드 배포 전에 실행)
 ```sql
+-- 1. 하위 작업 테이블
+CREATE TABLE subtasks (
+    id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    task_id    BIGINT       NOT NULL,
+    title      VARCHAR(200) NOT NULL,
+    is_done    ENUM('Y','N') NOT NULL DEFAULT 'N',
+    created_at DATETIME(6)  NOT NULL,
+    CONSTRAINT fk_subtasks_task FOREIGN KEY (task_id) REFERENCES tasks (id),
+    INDEX idx_subtasks_task (task_id)
+);
+
+-- 2. 진행도 NULL 허용 + 기존 데이터 정리 (완료는 100, 나머지는 없음)
+ALTER TABLE tasks MODIFY progress TINYINT NULL;
+UPDATE tasks SET progress = CASE WHEN status = 'DONE' THEN 100 ELSE NULL END;
+
+-- 3. task_histories.field가 MySQL ENUM이면 새 값 추가 (VARCHAR면 생략)
+-- ALTER TABLE task_histories MODIFY field ENUM('TITLE','CONTENT','IMPORTANCE','DUE_DATE','PROGRESS','STATUS',
+--     'SUBTASK_ADD','SUBTASK_DONE','SUBTASK_UNDONE','SUBTASK_DELETE');
+
+-- 4. 조회 성능 (권장)
 CREATE INDEX idx_tasks_team_deleted_status ON tasks (team, deleted_at, status);
 CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 ```
+- 완료 여부는 기존 `is_admin`, `is_hidden`과 같이 `ENUM('Y','N')` + `YesNoConverter`로 맞춘다.
+- 실제 칼럼 타입(`created_at` 정밀도, `field` 타입)은 운영 DDL을 보고 맞춘다. 저장소에 DDL 파일이 없다.
+- 하위 작업 삭제는 실제 삭제(DELETE)로 한다. 기록은 히스토리 `SUBTASK_DELETE`에 제목으로 남는다.
 
 ### 9.4 단계별 작업 (커밋 단위)
 | 단계 | 작업 | 완료 기준 |
 |---|---|---|
-| 0 | 10장 결정 사항 확정 | 명세서 갱신 |
-| 1 | `- 보드 조회` : 보드 API·화면(읽기 전용), 메뉴 | FR-BRD-01~09, 14 |
-| 2 | `- 보드 상태 변경` : 드래그 앤 드롭, 진행도·사유 입력창, 되돌리기 | FR-BRD-20~28 |
-| 3 | `- 보드 필터, 스윔레인` | FR-BRD-10, 11 |
-| 4 | `- 요약 조회` : 요약 API·화면, 히스토리 문구 공용화 | FR-SUM-01~07, 10 |
-| 5 | `- 지연 업무, 인덱스` | FR-SUM-08, 9.3 |
-| 6 | (Could) 기간 선택, WIP 제한, 필터 저장 | FR-SUM-09, FR-BRD-12, 13 |
-| 7 | 11장 시나리오로 수동 확인 | 전 항목 통과 |
+| 0 | 10장 결정 사항 확정, 운영 DDL 확인 | 명세서 갱신 |
+| 1 | `- 진행도 자동 계산 전환` : DDL 1~3, `Task` 진행도 규칙 변경, 수정 화면 진행도 입력 제거, 목록 표시 | FR-SUB-05, 11, 12, 15 |
+| 2 | `- 하위 작업` : 엔티티·API·상세 화면, 자동 상태 변경, 히스토리 | FR-SUB-01~04, 06~10, 13 |
+| 3 | `- 업무 등록 하위 작업 입력` | FR-SUB-14 |
+| 4 | `- 보드 조회` : 보드 API·화면(읽기 전용), 메뉴 | FR-BRD-01~09, 14 |
+| 5 | `- 보드 상태 변경` : 드래그 앤 드롭, 되돌리기 | FR-BRD-20~28 |
+| 6 | `- 보드 필터, 스윔레인` | FR-BRD-10, 11 |
+| 7 | `- 요약 조회` : 요약 API·화면, 히스토리 문구 공용화 | FR-SUM-01~07, 10 |
+| 8 | `- 지연 업무, 인덱스` | FR-SUM-08, DDL 4 |
+| 9 | (Could) 기간 선택, WIP 제한, 필터 저장 | FR-SUM-09, FR-BRD-12, 13 |
+| 10 | 11장 시나리오로 수동 확인 | 전 항목 통과 |
+
+> 하위 작업을 보드보다 먼저 하는 이유: 보드 카드와 이동 규칙이 새 진행도 규칙에 의존한다.
 
 ---
 
@@ -429,7 +534,11 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 |---|---|---|
 | D1 | 관리자의 보드·요약 기본 범위는 전체 팀인가, 관리자 본인 팀인가? | 업무 목록과 같게 **전체** |
 | D2 | 완료·취소 칸을 몇 일치까지 보여 줄까? | **14일** (Jira 기본 2주) |
-| D3 | 완료 → 다른 칸 이동 시 진행도 기본값 | **90** (직접 수정 가능) |
+| ~~D3~~ | ~~완료 → 다른 칸 이동 시 진행도 기본값~~ | 진행도 직접 입력이 없어져 필요 없음 |
+| D8 | 하위 작업이 모두 완료되면 상위 업무를 자동 완료할까? | **자동 완료** (FR-SUB-07, 기존 규칙과 맞춤. Jira는 자동 완료 안 함) |
+| D9 | 미완료 하위 작업이 남은 업무를 완료로 옮기면? | **막고 안내** (FR-SUB-11) |
+| D10 | 취소된 업무의 하위 작업을 바꿀 수 있게 할까? | **못 바꿈** (FR-SUB-04) |
+| D11 | 하위 작업 삭제는 실제 삭제인가, 숨김(소프트 삭제)인가? | **실제 삭제 + 히스토리 기록** |
 | D4 | "최근 완료" 집계에서 숨김 처리된 히스토리를 셀까? | **세지 않음** (화면에 보이는 이력 기준) |
 | D5 | 중요도 분석·팀 업무량 기준은 미완료만인가, 전체인가? | **미완료만** (Jira는 전체지만 현재 부담을 보기에 적합) |
 | D6 | 팀 업무가 수백 건 이상이면 보드에 상한을 둘까? | 1차는 상한 없음. 칸당 100건 넘으면 "더 보기" 추가 검토 |
@@ -445,14 +554,24 @@ CREATE INDEX idx_task_histories_created_at ON task_histories (created_at);
 | T2 | 회원 A가 `/api/board?team=DB1` 호출 | ECM1 업무만 반환 |
 | T3 | 관리자가 팀 선택 상자에서 DB1 선택 | DB1 업무만 표시 |
 | T4 | 로그아웃 상태로 `/board`, `/api/board` | 로그인 화면 이동 / 401 |
-| T5 | A가 자기 업무(대기중, 0%)를 진행중으로 끌기 | 바로 이동, 히스토리에 STATUS 1건 |
-| T6 | A가 자기 업무(진행중, 40%)를 완료로 끌기 | 완료 칸, 진행도 100, 히스토리 STATUS·PROGRESS 2건 |
-| T7 | A가 완료 업무를 진행중으로 끌고 입력창에서 취소 | 원래 칸으로 복귀, 요청 없음 |
-| T8 | T7에서 진행도 80, 사유 입력 후 확인 | 진행중 칸, 진행도 80, 히스토리에 사유 기록 |
+| T5 | A가 자기 업무(대기중, 하위 작업 없음)를 진행중으로 끌기 | 바로 이동, 진행도 `-`, 히스토리에 STATUS 1건 |
+| T6 | A가 하위 작업 없는 진행중 업무를 완료로 끌기 | 완료 칸, 진행도 100, 히스토리 STATUS·PROGRESS 2건 |
+| T7 | A가 하위 작업 2/5인 업무를 완료로 끌기 | `SUBTASKS_NOT_DONE` 메시지, 원래 칸으로 복귀 |
+| T8 | A가 하위 작업 없는 완료 업무를 진행중으로 끌기 | 진행중 칸, 진행도 `-`, 입력창 없음 |
 | T9 | A가 같은 팀 B의 카드 끌기 시도 | 끌리지 않음. API 직접 호출 시 403 |
 | T10 | 15일 전에 완료된 업무 | 완료 칸에 없음, 업무 목록에는 있음 |
 | T11 | 삭제된 업무 | 보드·요약 건수·지연 목록에 없음. 최근 활동에는 "(삭제됨)", 링크 없음 |
 | T12 | 업무 0건인 팀 요약 | 모든 위젯 "업무가 없습니다.", 오류 없음 |
 | T13 | 최근 7일 카드 | 계산식(5.3)대로 직접 센 값과 같음 |
 | T14 | 제목에 `<script>` 포함 업무 | 보드·요약 모두 글자로만 표시 |
-| T15 | 기존 업무 목록·상세·수정·삭제 | 이전과 동일하게 동작 (회귀 없음) |
+| T15 | 기존 업무 목록·상세·수정·삭제 | 진행도 입력이 없어진 것 외에는 이전과 같음 (회귀 없음) |
+| T16 | DDL 실행 후 기존 데이터 | 완료 업무는 100, 나머지는 `-` |
+| T17 | 대기중 업무에 하위 작업 3개 추가 | 진행도 0% (0/3), 상태 대기중 그대로 |
+| T18 | T17에서 1개 완료 | 33% (1/3), 상태 진행중, 히스토리 SUBTASK_DONE·PROGRESS·STATUS |
+| T19 | 나머지 2개 완료 | 100%, 상태 완료 |
+| T20 | 완료 업무에 하위 작업 1개 추가 | 75% (3/4), 상태 진행중 |
+| T21 | 하위 작업을 모두 삭제 | 진행도 `-` (완료 상태였으면 100) |
+| T22 | 보류 업무의 하위 작업 모두 완료 | 100%, 상태 보류 그대로 |
+| T23 | 같은 팀 B가 A 업무의 하위 작업 체크 시도 | 체크박스 비활성화. API 직접 호출 시 403 |
+| T24 | 다른 업무의 하위 작업 id로 `PATCH` 호출 | 404 `SUBTASK_NOT_FOUND` |
+| T25 | 마감일 변경 시 사유 없이 저장 | `REASON_REQUIRED` (새 메시지) |
