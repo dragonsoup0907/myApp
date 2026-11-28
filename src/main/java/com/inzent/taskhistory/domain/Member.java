@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import org.hibernate.type.YesNoConverter;
 
 import java.time.LocalDateTime;
 
@@ -24,28 +23,15 @@ public class Member {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 20)
-    private String employeeNo;
-
     @Column(name = "pwd", nullable = false)
     private String password;
 
     @Column(nullable = false, length = 50)
     private String name;
 
+    // 로그인 아이디. 소문자로 저장한다
     @Column(nullable = false, unique = true)
     private String email;
-
-    // DB 칼럼이 VARCHAR라서 MySQL ENUM이 아닌 문자열로 매핑한다
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(nullable = false, length = 50)
-    private Team team;
-
-    // DB의 'Y'/'N'을 boolean으로 바꾼다
-    @Convert(converter = YesNoConverter.class)
-    @Column(name = "is_admin", nullable = false, columnDefinition = "ENUM('Y','N')")
-    private boolean admin;
 
     @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(nullable = false)
@@ -57,12 +43,10 @@ public class Member {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public Member(String employeeNo, String password, String name, String email, Team team) {
-        this.employeeNo = employeeNo;
+    public Member(String password, String name, String email) {
         this.password = password;
         this.name = name;
         this.email = email;
-        this.team = team;
     }
 
     // 잠긴 지 15분이 지나지 않았으면 잠긴 상태
@@ -85,7 +69,7 @@ public class Member {
         }
     }
 
-    // 로그인 성공, 관리자 잠금 해제에서 호출
+    // 로그인 성공에서 호출
     public void clearLoginFailure() {
         loginFailCount = 0;
         lockedAt = null;
@@ -103,19 +87,5 @@ public class Member {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
-    }
-
-    // 요청 승인에서 호출
-    public void grantAdmin() {
-        this.admin = true;
-    }
-
-    public void revokeAdmin() {
-        this.admin = false;
-    }
-
-    // 기존 업무의 팀은 바뀌지 않는다
-    public void changeTeam(Team team) {
-        this.team = team;
     }
 }

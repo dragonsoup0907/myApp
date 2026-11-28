@@ -32,7 +32,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/**") // 모든곳에 적용
                 .excludePathPatterns(   // 에외 처리
                         "/login", "/signup",                              // 로그인, 회원가입 화면
-                        "/api/auth/login", "/api/members", "/api/teams",  // 비회원 API (API 명세의 권한 = 비회원)
+                        "/api/auth/login", "/api/members",                // 비회원 API (로그인, 회원가입)
                         "/static/**");                                    // JS
     }
 }

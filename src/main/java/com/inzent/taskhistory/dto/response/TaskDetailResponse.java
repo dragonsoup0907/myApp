@@ -6,16 +6,27 @@ import com.inzent.taskhistory.domain.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 public record TaskDetailResponse(
-        Long id, String title, String content, Writer writer,
-        int progress, TaskStatus status, Importance importance, LocalDate dueDate, String dDay,
+        Long id, Ref space, Ref epic, String title, String content,
+        PersonResponse writer, PersonResponse assignee,
+        Integer progress, TaskStatus status, Importance importance, LocalDate dueDate, String dDay,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime updatedAt,
+        int version, int historyCount,
+        List<SubtaskItem> subtasks,
         List<History> histories
 ) {
 
-    public record Writer(Long id, String name) {
+    // 스페이스·에픽 이름표
+    public record Ref(Long id, String name) {
+    }
+
+    public record SubtaskItem(Long id, String title, boolean done, PersonResponse assignee) {
+        static SubtaskItem of(Subtask s, Collection<Long> memberIds) {
+            return new SubtaskItem(s.getId(), s.getTitle(), s.isDone(), PersonResponse.of(s.getAssignee(), memberIds));
+        }
     }
 
     public record History(
@@ -29,17 +40,26 @@ public record TaskDetailResponse(
         }
     }
 
-    public static TaskDetailResponse of(Task task, List<TaskHistory> histories, LocalDate today) {
+    public static TaskDetailResponse of(Task task, List<Subtask> subtasks, List<TaskHistory> histories,
+                                        Collection<Long> memberIds, LocalDate today) {
+        List<SubtaskItem> subtaskList = new ArrayList<>();
+        for (Subtask subtask : subtasks) {
+            subtaskList.add(SubtaskItem.of(subtask, memberIds));
+        }
+
         List<History> historyList = new ArrayList<>();
         for (TaskHistory history : histories) {
             historyList.add(History.from(history));
         }
 
         return new TaskDetailResponse(
-                task.getId(), task.getTitle(), task.getContent(),
-                new Writer(task.getWriter().getId(), task.getWriter().getName()),
+                task.getId(),
+                new Ref(task.getSpace().getId(), task.getSpace().getName()),
+                new Ref(task.getEpic().getId(), task.getEpic().getName()),
+                task.getTitle(), task.getContent(),
+                PersonResponse.of(task.getWriter(), memberIds), PersonResponse.of(task.getAssignee(), memberIds),
                 task.getProgress(), task.getStatus(), task.getImportance(), task.getDueDate(), task.dDay(today),
-                task.getUpdatedAt(),
-                historyList);
+                task.getUpdatedAt(), task.getVersion(), historyList.size(),
+                subtaskList, historyList);
     }
 }

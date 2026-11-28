@@ -10,16 +10,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping("/tasks")
 public class TaskPageController {
 
-    @GetMapping
-    public String list() {
-        return "tasks/list";
-    }
-
-    @GetMapping("/new")
-    public String createForm() {
-        return "tasks/form";
-    }
-
     @GetMapping("/{taskId}")
     public String detail(@PathVariable Long taskId, Model model) {
         model.addAttribute("taskId", taskId);

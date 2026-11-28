@@ -1,9 +1,11 @@
 package com.inzent.taskhistory.common;
 
+import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -28,6 +30,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public Object handleBusiness(BusinessException e, HttpServletRequest request) {
         return respond(request, e.getErrorCode(), null);
+    }
+
+    // 다른 사람이 같은 업무를 먼저 바꾼 경우 (JPA 버전 확인 실패)
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    public Object handleConflict(HttpServletRequest request) {
+        return respond(request, ErrorCode.TASK_CONFLICT, null);
     }
 
     // @Valid 입력값 검증 실패 처리

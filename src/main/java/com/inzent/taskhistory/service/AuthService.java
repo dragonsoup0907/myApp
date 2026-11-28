@@ -1,6 +1,7 @@
 package com.inzent.taskhistory.service;
 
 import com.inzent.taskhistory.common.BusinessException;
+import com.inzent.taskhistory.common.EmailNormalizer;
 import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.request.LoginRequest;
@@ -23,23 +24,23 @@ public class AuthService {
     // 로그인
     @Transactional(noRollbackFor = BusinessException.class) // 로그인 실패해도 실패 횟수와 잠금 시각은 저장해야 하므로 BusinessException은 롤백하지 않음
     public LoginResponse login(LoginRequest request) {
-        // 사원번호로 회원 찾기
-        Member member = memberRepository.findByEmployeeNo(request.employeeNo()).orElse(null);
-        
-        // 없는 경우 
+        // 이메일로 회원 찾기 (대소문자 무시)
+        Member member = memberRepository.findByEmail(EmailNormalizer.normalize(request.email())).orElse(null);
+
+        // 없는 경우
         if (member == null) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-        
+
         // 잠금 기간 확인
         LocalDateTime now = LocalDateTime.now();
         member.releaseExpiredLock(now);
-        
+
         // 계정 잠긴 경우
         if (member.isLocked(now)) {
             throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
         }
-        
+
         // 비밀번호 틀린 경우
         if (!passwordEncoder.matches(request.password(), member.getPassword())) {
             // 잠금처리
@@ -50,7 +51,7 @@ public class AuthService {
             }
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-        
+
         // 실패 기록 지우기
         member.clearLoginFailure();
         return LoginResponse.from(member);

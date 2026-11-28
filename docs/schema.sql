@@ -87,6 +87,7 @@ CREATE TABLE `subtasks` (
   `assignee_id` bigint NOT NULL COMMENT '담당자',
   `title` varchar(200) NOT NULL COMMENT '제목',
   `is_done` enum('Y','N') NOT NULL DEFAULT 'N' COMMENT '완료 여부',
+  `done_at` datetime DEFAULT NULL COMMENT '마지막으로 완료한 시각 (완료를 풀면 NULL, 주간보고에서 사용)',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일',
   PRIMARY KEY (`id`),
   KEY `idx_subtasks_task_id` (`task_id`),

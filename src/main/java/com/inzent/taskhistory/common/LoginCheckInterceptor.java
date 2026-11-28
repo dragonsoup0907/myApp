@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
@@ -38,11 +37,6 @@ public class LoginCheckInterceptor implements HandlerInterceptor { // 컨트롤�
             return false;
         }
         
-        // 관리자 기능인데 관리자가 아닌 경우 예외처리
-        if (isAdminOnly(handler) && !member.isAdmin()) {
-            throw new BusinessException(ErrorCode.FORBIDDEN);
-        }
-        
         // 회원정보 넘겨주기
         request.setAttribute(LOGIN_MEMBER, member);
         return true;
@@ -66,27 +60,5 @@ public class LoginCheckInterceptor implements HandlerInterceptor { // 컨트롤�
         
         // 세션의 memberId 활용해서 DB에서 사용자 정보 조회
         return memberRepository.findById(memberId).orElse(null);
-    }
-    
-    // @AdminOnly 붙었나 확인
-    private boolean isAdminOnly(Object handler) {
-        // 컨트롤러 메서드가 아닌경우 false
-        if (!(handler instanceof HandlerMethod)) {
-            return false;
-        }
-        HandlerMethod method = (HandlerMethod) handler;
-
-        // 메서드에 @AdminOnly가 붙었으면 true
-        if (method.hasMethodAnnotation(AdminOnly.class)) {
-            return true;
-        }
-
-        // 메서드가 들어 있는 컨트롤러 클래스에 @AdminOnly가 붙었는지
-        Class<?> controllerClass = method.getBeanType();
-        if (controllerClass.isAnnotationPresent(AdminOnly.class)) {
-            return true;
-        }
-
-        return false;
     }
 }

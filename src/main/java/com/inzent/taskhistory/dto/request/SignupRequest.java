@@ -7,8 +7,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record SignupRequest(
-        @NotBlank @Size(max = 20)
-        String employeeNo,
+        @NotBlank @Size(max = 50)
+        String name,
+
+        @NotBlank @Email @Size(max = 255)
+        String email,
 
         // 8~72자, 영문·숫자·특수문자 각각 하나 이상. 72자 제한은 bcrypt의 입력 한도
         @NotBlank
@@ -16,15 +19,6 @@ public record SignupRequest(
         @Pattern(regexp = PasswordPolicy.LETTER_REGEX, message = PasswordPolicy.LETTER_MESSAGE)
         @Pattern(regexp = PasswordPolicy.DIGIT_REGEX, message = PasswordPolicy.DIGIT_MESSAGE)
         @Pattern(regexp = PasswordPolicy.SPECIAL_REGEX, message = PasswordPolicy.SPECIAL_MESSAGE)
-        String password,
-
-        @NotBlank @Size(max = 50)
-        String name,
-
-        @NotBlank @Email @Size(max = 255)
-        String email,
-
-        @NotBlank
-        String team
+        String password
 ) {
 }

@@ -7,12 +7,7 @@ import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
-    boolean existsByEmployeeNo(String employeeNo);
-
     boolean existsByEmail(String email);
 
-    Optional<Member> findByEmployeeNo(String employeeNo);
-
-    // 관리자 수 (마지막 관리자 해제 방지)
-    long countByAdmin(boolean admin);
+    Optional<Member> findByEmail(String email);
 }

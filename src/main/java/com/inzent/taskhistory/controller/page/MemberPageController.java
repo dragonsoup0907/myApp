@@ -8,7 +8,7 @@ public class MemberPageController {
 
     @GetMapping("/")
     public String home() {
-        return "redirect:/tasks";
+        return "redirect:/spaces";
     }
 
     @GetMapping("/login")

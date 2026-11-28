@@ -7,15 +7,19 @@ import com.inzent.taskhistory.domain.TaskStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 
 public record TaskListResponse(
-        Long id, String title, int progress, TaskStatus status, Importance importance, String writerName,
+        Long id, String title, Integer progress, TaskStatus status, Importance importance,
+        String epicName, PersonResponse assignee, String writerName,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime updatedAt,
-        String dDay
+        String dDay, long subtaskDone, long subtaskTotal
 ) {
 
-    public static TaskListResponse from(Task task, LocalDate today) {
+    public static TaskListResponse of(Task task, LocalDate today, Collection<Long> memberIds,
+                                      long subtaskDone, long subtaskTotal) {
         return new TaskListResponse(task.getId(), task.getTitle(), task.getProgress(), task.getStatus(),
-                task.getImportance(), task.getWriter().getName(), task.getUpdatedAt(), task.dDay(today));
+                task.getImportance(), task.getEpic().getName(), PersonResponse.of(task.getAssignee(), memberIds),
+                task.getWriter().getName(), task.getUpdatedAt(), task.dDay(today), subtaskDone, subtaskTotal);
     }
 }

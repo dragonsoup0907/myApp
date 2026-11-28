@@ -27,16 +27,28 @@ public class Task {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 작성자 = 담당자. 필요할 때만 조회한다
+    // 동시 수정 확인용. 다른 사람이 먼저 바꿨으면 저장할 때 실패한다
+    @Version
+    @Column(nullable = false)
+    private int version;
+
+    // 등록할 때 정하고 바꾸지 않는다
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "writer_id", nullable = false)
+    @JoinColumn(name = "space_id", nullable = false, updatable = false)
+    private Space space;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "epic_id", nullable = false)
+    private Epic epic;
+
+    // 만든 사람. 바뀌지 않는다
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "writer_id", nullable = false, updatable = false)
     private Member writer;
 
-    // 등록할 때 작성자의 팀으로 정하고 바꾸지 않는다
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(nullable = false, length = 50, updatable = false)
-    private Team team;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id", nullable = false)
+    private Member assignee;
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -52,9 +64,9 @@ public class Task {
     @Column(nullable = false)
     private TaskStatus status;
 
+    // 직접 입력하지 않는다. 하위 작업이 없고 완료가 아니면 null
     @JdbcTypeCode(SqlTypes.TINYINT)
-    @Column(nullable = false)
-    private int progress;
+    private Integer progress;
 
     @Column(nullable = false)
     private LocalDate dueDate;
@@ -67,84 +79,35 @@ public class Task {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    // 값이 있으면 삭제(숨김)된 업무
-    private LocalDateTime deletedAt;
-
-    // 등록: 팀은 작성자의 팀, 대기중, 진행도 0
-    public Task(Member writer, String title, String content, Importance importance, LocalDate dueDate) {
+    // 등록: 대기중, 진행도 없음
+    public Task(Space space, Epic epic, Member writer, Member assignee,
+                String title, String content, Importance importance, LocalDate dueDate) {
+        this.space = space;
+        this.epic = epic;
         this.writer = writer;
-        this.team = writer.getTeam();
+        this.assignee = assignee;
         this.title = title;
         this.content = content;
         this.importance = importance;
         this.dueDate = dueDate;
         this.status = TaskStatus.WAITING;
-        this.progress = 0;
-    }
-
-    public boolean isDeleted() {
-        return deletedAt != null;
-    }
-
-    // 삭제(숨김): 작성자는 대기중일 때만, 관리자는 언제든
-    public void delete(boolean byAdmin, LocalDateTime now) {
-        if (!byAdmin && status != TaskStatus.WAITING) {
-            throw new BusinessException(ErrorCode.TASK_NOT_DELETABLE);
-        }
-        this.deletedAt = now;
+        this.progress = null;
     }
 
     /**
      * 업무 수정. null인 항목은 보내지 않은 것으로 보고 그대로 둔다
-     * 값이 실제로 바뀐 항목만, 자동으로 바뀐 진행도·상태까지 포함해 돌려준다
+     * 진행도는 바뀐 상태와 하위 작업 건수로 다시 계산하고, 실제로 바뀐 항목만 돌려준다
      */
     public List<FieldChange> update(String title, String content, Importance importance, LocalDate dueDate,
-                                    Integer progress, TaskStatus status, String reason) {
-        // 1. 데이터 정합서 맞추기
-        // 최신 진행도
-        int newProgress = this.progress;
-        if (progress != null) {
-            newProgress = progress;
-        }
-
-        // 최신 상태
-        TaskStatus newStatus = this.status;
-        if (status != null) {
-            newStatus = status;
-        }
-
-        // 완료로 바꾸고 진행도를 수정안한 경우 - 진행도 100으로 변경
-        if (status == TaskStatus.DONE && progress == null) {
-            newProgress = 100;
-        }
-
-        // 진행도 100으로 바꾸고 상태를 수정안한경우 - 상태 완료로 수정
-        if (progress != null && progress == 100 && status == null) {
-            newStatus = TaskStatus.DONE;
-        }
-
-        // 완료된 업무의 진행도만 낮춘 경우 - 상태 진행으로 수정
-        if (progress != null && progress < 100 && status == null && this.status == TaskStatus.DONE) {
-            newStatus = TaskStatus.IN_PROGRESS;
-        }
-
-        // 대기중 업무의 진행도만 올린 경우 - 상태 진행으로 수정
-        if (progress != null && progress > 0 && progress < 100 && status == null && this.status == TaskStatus.WAITING) {
-            newStatus = TaskStatus.IN_PROGRESS;
-        }
-
-        // 진행도 100이면 상태가 완료여야 됨
-        if ((newProgress == 100) != (newStatus == TaskStatus.DONE)) {
-            throw new BusinessException(ErrorCode.INVALID_PROGRESS_STATUS);
-        }
-
-        // 2. 진행도를 낮추거나 마감일을 바꾸면 사유 필수
+                                    TaskStatus status, Epic epic, Member assignee, String reason,
+                                    int subtaskTotal, int subtaskDone) {
+        // 1. 마감일을 바꾸면 사유 필수
         boolean dueDateChanged = dueDate != null && !dueDate.equals(this.dueDate);
-        if ((newProgress < this.progress || dueDateChanged) && (reason == null || reason.isBlank())) {
+        if (dueDateChanged && (reason == null || reason.isBlank())) {
             throw new BusinessException(ErrorCode.REASON_REQUIRED);
         }
 
-        // 3. 실제로 바뀐 항목만 반영하고 목록으로 돌려준다
+        // 2. 바뀐 항목만 반영하고 목록으로 돌려준다
         List<FieldChange> changes = new ArrayList<>();
         if (title != null && !title.equals(this.title)) {
             changes.add(new FieldChange(HistoryField.TITLE, this.title, title));
@@ -162,21 +125,92 @@ public class Task {
             changes.add(new FieldChange(HistoryField.DUE_DATE, this.dueDate.toString(), dueDate.toString()));
             this.dueDate = dueDate;
         }
-        if (newProgress != this.progress) {
-            changes.add(new FieldChange(HistoryField.PROGRESS, String.valueOf(this.progress), String.valueOf(newProgress)));
+        if (epic != null && !epic.getId().equals(this.epic.getId())) {
+            changes.add(new FieldChange(HistoryField.EPIC, this.epic.getName(), epic.getName()));
+            this.epic = epic;
+        }
+        if (assignee != null && !assignee.getId().equals(this.assignee.getId())) {
+            changes.add(new FieldChange(HistoryField.ASSIGNEE, this.assignee.getName(), assignee.getName()));
+            this.assignee = assignee;
+        }
+
+        // 3. 상태를 바꾸고 진행도를 다시 계산
+        TaskStatus newStatus = this.status;
+        if (status != null) {
+            newStatus = status;
+        }
+        changeStatusAndProgress(newStatus, subtaskTotal, subtaskDone, changes);
+        return changes;
+    }
+
+    /**
+     * 하위 작업이 바뀐 뒤 진행도와 상태를 다시 맞춘다. 바뀐 항목만 돌려준다
+     * 상태 자동 변경은 대기중·진행중·완료 사이에서만 일어난다
+     */
+    public List<FieldChange> applySubtaskChange(SubtaskChange change, int subtaskTotal, int subtaskDone) {
+        boolean allDone = subtaskTotal > 0 && subtaskDone == subtaskTotal;
+        TaskStatus newStatus = this.status;
+
+        // 하위 작업이 모두 끝나면 업무도 완료
+        if ((change == SubtaskChange.DONE || change == SubtaskChange.DELETED) && allDone) {
+            newStatus = TaskStatus.DONE;
+        }
+
+        // 대기중 업무의 하위 작업을 처음 완료하면 진행중
+        else if (change == SubtaskChange.DONE && this.status == TaskStatus.WAITING) {
+            newStatus = TaskStatus.IN_PROGRESS;
+        }
+
+        // 완료된 업무에 할 일이 다시 생기면 진행중
+        else if ((change == SubtaskChange.ADDED || change == SubtaskChange.UNDONE) && this.status == TaskStatus.DONE) {
+            newStatus = TaskStatus.IN_PROGRESS;
+        }
+
+        List<FieldChange> changes = new ArrayList<>();
+        changeStatusAndProgress(newStatus, subtaskTotal, subtaskDone, changes);
+        return changes;
+    }
+
+    // 상태를 정하고, 그 상태와 하위 작업 건수로 진행도를 계산한다. 바뀐 것은 changes에 넣는다
+    private void changeStatusAndProgress(TaskStatus newStatus, int subtaskTotal, int subtaskDone,
+                                         List<FieldChange> changes) {
+        Integer newProgress = progressOf(newStatus, subtaskTotal, subtaskDone);
+        if (!same(newProgress, this.progress)) {
+            changes.add(new FieldChange(HistoryField.PROGRESS, text(this.progress), text(newProgress)));
             this.progress = newProgress;
         }
         if (newStatus != this.status) {
             changes.add(new FieldChange(HistoryField.STATUS, this.status.name(), newStatus.name()));
             this.status = newStatus;
         }
-        return changes;
+    }
+
+    // 진행도: 완료면 100, 하위 작업이 있으면 완료 비율, 없으면 없음
+    private static Integer progressOf(TaskStatus status, int subtaskTotal, int subtaskDone) {
+        if (status == TaskStatus.DONE) {
+            return 100;
+        }
+        if (subtaskTotal > 0) {
+            return (int) Math.round(subtaskDone * 100.0 / subtaskTotal);
+        }
+        return null;
+    }
+
+    private static boolean same(Integer a, Integer b) {
+        if (a == null) {
+            return b == null;
+        }
+        return a.equals(b);
+    }
+
+    private static String text(Integer value) {
+        return value == null ? null : String.valueOf(value);
     }
 
     // D-day
     public String dDay(LocalDate today) {
-        // 완료 취소는 표시 안함
-        if (status == TaskStatus.DONE || status == TaskStatus.CANCELED) {
+        // 완료는 표시 안함
+        if (status == TaskStatus.DONE) {
             return null;
         }
 
