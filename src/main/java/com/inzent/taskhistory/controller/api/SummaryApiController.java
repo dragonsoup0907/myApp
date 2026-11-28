@@ -40,12 +40,11 @@ public class SummaryApiController {
         return summaryService.moreActivities(spaceId, loginMember, before, beforeType, beforeId);
     }
 
-    // 주간보고 데이터 (멤버). weekStart는 월요일 날짜, 없으면 이번 주
+    // 내 주간보고 데이터 (멤버). weekStart는 월요일 날짜, 없으면 이번 주
     @GetMapping("/weekly-report")
     public WeeklyReportResponse weeklyReport(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                              @PathVariable Long spaceId,
-                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart,
-                                             @RequestParam(defaultValue = "MINE") String scope) {
-        return weeklyReportService.report(spaceId, loginMember, weekStart, scope);
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
+        return weeklyReportService.report(spaceId, loginMember, weekStart);
     }
 }

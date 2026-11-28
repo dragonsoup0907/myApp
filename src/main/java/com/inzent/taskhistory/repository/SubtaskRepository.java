@@ -43,12 +43,12 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
     @Query("select s from Subtask s where s.task.id in :taskIds and s.done = true order by s.id")
     List<Subtask> findDoneByTaskIds(@Param("taskIds") Collection<Long> taskIds);
 
-    // 기간 안에 완료한 하위 작업과 그 업무 (주간보고). assigneeId가 null이면 모든 담당자
+    // 기간 안에 내가 완료한 하위 작업과 그 업무 (주간보고)
     @Query("""
             select s from Subtask s join fetch s.task t join fetch t.assignee join fetch s.assignee a
             where t.space.id = :spaceId and s.done = true
               and s.doneAt >= :from and s.doneAt < :to
-              and (:assigneeId is null or a.id = :assigneeId)
+              and a.id = :assigneeId
             order by s.id
             """)
     List<Subtask> findDoneBetween(@Param("spaceId") Long spaceId, @Param("assigneeId") Long assigneeId,

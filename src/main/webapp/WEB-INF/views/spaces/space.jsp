@@ -120,9 +120,6 @@
         <button type="button" id="nextWeek">다음 주 ▶</button>
     </div>
     <div class="toolbar">
-        범위
-        <label><input type="radio" name="weeklyScope" value="MINE" checked> 내 업무</label>
-        <label><input type="radio" name="weeklyScope" value="ALL"> 스페이스 전체</label>
         <label><input type="checkbox" id="includeSubtasks" checked> 하위 작업 포함</label>
     </div>
     <textarea id="weeklyText" rows="14" cols="70" style="width:100%"></textarea>

@@ -174,7 +174,7 @@ function shortDate(date) {
     return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`;
 }
 
-// 주간보고 창: 주 이동, 범위, 하위 작업 포함, 복사
+// 주간보고 창 (내 업무): 주 이동, 하위 작업 포함, 복사
 const Weekly = {
     weekStart: null,      // 지금 보고 있는 주의 월요일 (yyyy-MM-dd)
     thisWeekStart: null,  // 이번 주 월요일 (다음 주 버튼 막기)
@@ -188,10 +188,9 @@ const Weekly = {
     },
 
     async load() {
-        const params = new URLSearchParams({ scope: this.scope() });
-        if (this.weekStart) params.set('weekStart', this.weekStart);
+        const query = this.weekStart ? '?weekStart=' + this.weekStart : '';
         try {
-            this.data = await api('GET', `/spaces/${SPACE_ID}/weekly-report?` + params);
+            this.data = await api('GET', `/spaces/${SPACE_ID}/weekly-report` + query);
         } catch (err) {
             showError(err);
             return;
@@ -203,10 +202,6 @@ const Weekly = {
         this.render();
     },
 
-    scope() {
-        return document.querySelector('input[name="weeklyScope"]:checked').value;
-    },
-
     // 보고서 글자 만들기 (입력칸에서 고친 뒤 복사할 수 있다)
     render() {
         const includeSubtasks = document.getElementById('includeSubtasks').checked;
@@ -215,22 +210,8 @@ const Weekly = {
 
         if (d.tasks.length === 0) {
             lines.push('이번 주에 완료한 업무가 없습니다.');
-        } else if (d.scope === 'MINE') {
-            this.appendItems(lines, d.tasks, includeSubtasks);
         } else {
-            // 스페이스 전체: 사람별로 묶고 번호를 1부터 다시 매긴다 (이름 순)
-            const groups = new Map();
-            for (const item of d.tasks) {
-                const key = item.reporter.id;
-                if (!groups.has(key)) groups.set(key, { person: item.reporter, items: [] });
-                groups.get(key).items.push(item);
-            }
-            const sorted = [...groups.values()].sort((a, b) => a.person.name.localeCompare(b.person.name));
-            for (const group of sorted) {
-                lines.push('');
-                lines.push(`[${group.person.name}${group.person.left ? '(나감)' : ''}]`);
-                this.appendItems(lines, group.items, includeSubtasks);
-            }
+            this.appendItems(lines, d.tasks, includeSubtasks);
         }
         document.getElementById('weeklyText').value = lines.join('\n');
     },
@@ -258,7 +239,6 @@ const Weekly = {
 
 document.getElementById('prevWeek').addEventListener('click', () => Weekly.move(-7));
 document.getElementById('nextWeek').addEventListener('click', () => Weekly.move(7));
-document.querySelectorAll('input[name="weeklyScope"]').forEach(r => r.addEventListener('change', () => Weekly.load()));
 document.getElementById('includeSubtasks').addEventListener('change', () => Weekly.render());
 document.getElementById('copyButton').addEventListener('click', async () => {
     if (await copyText(document.getElementById('weeklyText'))) {

@@ -61,7 +61,7 @@ public class SummaryService {
         }
 
         // 3. 팀 업무량, 4. 최근 활동, 5. 주간보고 카드
-        WeeklyReportResponse weekly = weeklyReportService.report(spaceId, loginMember, null, "MINE");
+        WeeklyReportResponse weekly = weeklyReportService.report(spaceId, loginMember, null);
         List<String> titles = new ArrayList<>();
         for (WeeklyReportResponse.Item item : weekly.tasks()) {
             titles.add(item.title());
