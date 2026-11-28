@@ -1,4 +1,4 @@
-// 업무 상세: 담당자 바로 변경, 하위 작업(체크·담당자·삭제·추가, 제목을 누르면 하위 작업 상세), 히스토리, 삭제
+// 업무 상세: 하위 작업(체크·삭제·추가, 제목을 누르면 하위 작업 상세), 히스토리, 삭제. 업무 수정은 [수정] 화면에서 한 번에
 let task = null;
 let me = null;
 let newSubtaskAssignee = null;
@@ -25,7 +25,7 @@ function render(detail) {
         <tr><th>에픽</th><td>${esc(task.epic.name)}</td></tr>
         <tr><th>제목</th><td>${esc(task.title)}</td></tr>
         <tr><th>작성자</th><td>${personHtml(task.writer)}</td></tr>
-        <tr><th>담당자</th><td><input id="assignee" size="20">${task.assignee.left ? ' <span class="left">(나감)</span>' : ''}</td></tr>
+        <tr><th>담당자</th><td>${personHtml(task.assignee)}</td></tr>
         <tr><th>진행도</th><td>${progressText(task.progress, task.subtasks.filter(s => s.done).length, task.subtasks.length)}</td></tr>
         <tr><th>진행상태</th><td>${label('status', task.status)}</td></tr>
         <tr><th>중요도</th><td>${label('importance', task.importance)}</td></tr>
@@ -33,11 +33,6 @@ function render(detail) {
             <span class="${task.dDay === 'delay' ? 'delay' : ''}">${task.dDay ?? ''}</span></td></tr>
         <tr><th>최근 수정일</th><td>${fmt(task.updatedAt)}</td></tr>
         <tr><th>업무 내용</th><td><pre style="white-space:pre-wrap;margin:0">${esc(task.content)}</pre></td></tr>`;
-
-    // 담당자: 고르면 바로 저장
-    memberPicker(document.getElementById('assignee'), task.space.id, task.assignee, (picked) => {
-        if (picked.id !== task.assignee.id) save('PATCH', '/tasks/' + TASK_ID, { assigneeId: picked.id, version: task.version });
-    });
 
     // 하위 작업
     const done = task.subtasks.filter(s => s.done).length;
@@ -50,15 +45,9 @@ function render(detail) {
             <tr>
                 <td><input type="checkbox" data-check="${i}" ${s.done ? 'checked' : ''}></td>
                 <td><a href="${CTX}/tasks/${TASK_ID}/subtasks/${s.id}">${esc(s.title)}</a></td>
-                <td><input data-assignee="${i}" size="16">${s.assignee.left ? ' <span class="left">(나감)</span>' : ''}</td>
+                <td>${personHtml(s.assignee)}</td>
                 <td><button type="button" data-delete="${i}">삭제</button></td>
             </tr>`).join('');
-    rows.querySelectorAll('[data-assignee]').forEach(input => {
-        const s = task.subtasks[Number(input.dataset.assignee)];
-        memberPicker(input, task.space.id, s.assignee, (picked) => {
-            if (picked.id !== s.assignee.id) save('PATCH', subtaskUrl(s), { assigneeId: picked.id });
-        });
-    });
 
     // 히스토리: 최신순
     document.getElementById('histories').innerHTML = task.histories.length === 0

@@ -1,5 +1,6 @@
-// 하위 작업 상세: 상위 업무 정보, 제목·담당자·완료·내용 수정, 삭제
+// 하위 작업 상세: 상위 업무 정보, 보기 ↔ 수정(제목·담당자·완료·내용을 한 번에), 삭제
 const URL_SUBTASK = `/tasks/${TASK_ID}/subtasks/${SUBTASK_ID}`;
+const form = document.getElementById('editForm');
 let subtask = null;
 let assigneeSelect = null;
 
@@ -23,54 +24,56 @@ function render() {
         <tr><th>담당자</th><td>${personHtml(t.assignee)}</td></tr>
         <tr><th>진행상태</th><td>${label('status', t.status)} · ${progressText(t.progress)}</td></tr>`;
 
-    document.getElementById('title').textContent = subtask.title;
-    document.getElementById('done').checked = subtask.done;
-    document.getElementById('doneAt').textContent = subtask.done ? fmt(subtask.doneAt) + ' 완료' : '';
-    document.getElementById('createdAt').textContent = fmt(subtask.createdAt);
-    document.getElementById('content').textContent = subtask.content || '내용이 없습니다.';
-    document.getElementById('assigneeLeft').innerHTML = subtask.assignee.left ? ' <span class="left">(나감)</span>' : '';
+    document.getElementById('info').innerHTML = `
+        <tr><th>제목</th><td>${esc(subtask.title)}</td></tr>
+        <tr><th>담당자</th><td>${personHtml(subtask.assignee)}</td></tr>
+        <tr><th>완료</th><td>${subtask.done ? '완료 <span class="muted">' + fmt(subtask.doneAt) + '</span>' : '미완료'}</td></tr>
+        <tr><th>등록일</th><td>${fmt(subtask.createdAt)}</td></tr>
+        <tr><th>내용</th><td><pre style="white-space:pre-wrap;margin:0">${esc(subtask.content) || '<span class="muted">내용이 없습니다.</span>'}</pre></td></tr>`;
+}
 
-    // 담당자: 고르면 바로 저장 (처음 한 번만 만든다)
+// 보기 ↔ 수정
+function editMode(on) {
+    document.getElementById('viewMode').classList.toggle('hidden', on);
+    form.classList.toggle('hidden', !on);
+}
+
+document.getElementById('editButton').addEventListener('click', () => {
+    form.elements['title'].value = subtask.title;
+    form.elements['done'].checked = subtask.done;
+    form.elements['content'].value = subtask.content || '';
     if (!assigneeSelect) {
-        assigneeSelect = memberPicker(document.getElementById('assignee'), t.space.id, subtask.assignee, (picked) => {
-            if (picked.id !== subtask.assignee.id) save({ assigneeId: picked.id });
-        });
+        assigneeSelect = memberPicker(document.getElementById('assignee'), subtask.task.space.id, subtask.assignee);
     } else {
         assigneeSelect.set(subtask.assignee);
     }
-}
+    editMode(true);
+    form.elements['title'].focus();
+});
 
-// 저장 후 상세를 다시 불러온다 (진행도·상태가 바뀌었을 수 있어서)
-async function save(body) {
+document.getElementById('cancelButton').addEventListener('click', () => editMode(false));
+
+// 저장: 바뀐 항목만 한 번에 보낸다
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {};
+    const title = form.elements['title'].value.trim();
+    const content = form.elements['content'].value.replace(/\r\n/g, '\n');
+    if (title !== subtask.title) body.title = title;
+    if (assigneeSelect.value.id !== subtask.assignee.id) body.assigneeId = assigneeSelect.value.id;
+    if (form.elements['done'].checked !== subtask.done) body.done = form.elements['done'].checked;
+    if (content !== (subtask.content || '')) body.content = content;
+    if (Object.keys(body).length === 0) {
+        editMode(false);
+        return;
+    }
     try {
         await api('PATCH', URL_SUBTASK, body);
+        editMode(false);
+        load();   // 진행도·상태가 바뀌었을 수 있어서 다시 불러온다
     } catch (err) {
         showError(err);
     }
-    load();
-}
-
-document.getElementById('renameButton').addEventListener('click', () => {
-    const title = prompt('하위 작업 제목', subtask.title);
-    if (title !== null && title.trim() !== '' && title.trim() !== subtask.title) save({ title: title.trim() });
-});
-
-document.getElementById('done').addEventListener('change', (e) => save({ done: e.target.checked }));
-
-// 내용 수정: 보기 ↔ 입력칸
-function editMode(on) {
-    document.getElementById('contentView').classList.toggle('hidden', on);
-    document.getElementById('contentEdit').classList.toggle('hidden', !on);
-}
-document.getElementById('editContent').addEventListener('click', () => {
-    document.getElementById('contentInput').value = subtask.content || '';
-    editMode(true);
-    document.getElementById('contentInput').focus();
-});
-document.getElementById('cancelContent').addEventListener('click', () => editMode(false));
-document.getElementById('saveContent').addEventListener('click', async () => {
-    editMode(false);
-    await save({ content: document.getElementById('contentInput').value });
 });
 
 document.getElementById('deleteButton').addEventListener('click', async () => {
