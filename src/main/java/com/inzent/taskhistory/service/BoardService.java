@@ -30,7 +30,7 @@ public class BoardService {
     private final TaskService taskService;
 
     // 보드: 칸 3개(대기중 → 진행중 → 완료), 칸 안은 중요도 → 마감일 → 최근 수정 순
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public BoardResponse board(Long spaceId, Member loginMember, BoardSearchCondition condition) {
         spaceAccess.requireMember(spaceId, loginMember);
         LocalDate today = LocalDate.now();
@@ -58,6 +58,7 @@ public class BoardService {
                 condition.importance(), condition.epicId(), title, mineId, dueFrom, dueTo);
 
         // 칸 안 정렬: 중요도(상→하), 마감일(빠른 순), 수정일(최신 순)
+        // DB에서 중요도를 문자열로 정렬하면 HIGH, LOW, MEDIUM 순이 돼서 enum 순서로 자바에서 정렬한다
         tasks.sort(Comparator.comparing(Task::getImportance)
                 .thenComparing(Task::getDueDate)
                 .thenComparing(Task::getUpdatedAt, Comparator.reverseOrder()));

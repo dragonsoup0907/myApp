@@ -55,6 +55,7 @@ public class TaskApiController {
     }
 
     // 업무 상세 조회 (멤버)
+    // {taskId:\d+}: 숫자만 받는다. /tasks/mine 이 이 주소로 잘못 들어오지 않게
     @GetMapping("/tasks/{taskId:\\d+}")
     public TaskDetailResponse detail(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId) {

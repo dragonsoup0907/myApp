@@ -28,7 +28,7 @@ public interface EpicRepository extends JpaRepository<Epic, Long> {
 
     long countBySpaceId(Long spaceId);
 
-    @Modifying
+    @Modifying // 한 건씩 조회해서 지우지 않고 delete 쿼리 한 번으로 지운다
     @Query("delete from Epic e where e.space.id = :spaceId")
     void deleteBySpaceId(@Param("spaceId") Long spaceId);
 }

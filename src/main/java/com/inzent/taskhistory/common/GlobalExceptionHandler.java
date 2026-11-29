@@ -31,7 +31,7 @@ public class GlobalExceptionHandler {
         return respond(request, e.getErrorCode(), null);
     }
 
-    // 다른 사람이 같은 업무를 먼저 바꾼 경우 (JPA 버전 확인 실패)
+    // 다른 사람이 같은 업무를 먼저 바꾼 경우 (JPA 버전 확인 실패). 500이 아닌 409와 안내 메시지로 돌려준다
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public Object handleConflict(HttpServletRequest request) {
         return respond(request, ErrorCode.TASK_CONFLICT, null);
@@ -73,7 +73,7 @@ public class GlobalExceptionHandler {
         return respond(request, ErrorCode.INTERNAL_ERROR, null);
     }
     
-    // 요청 종류별 응답
+    // 요청 종류별 응답. 같은 오류라도 API는 JSON, 화면 주소는 오류 페이지로 돌려준다
     private Object respond(HttpServletRequest request, ErrorCode errorCode, List<ErrorResponse.FieldError> errors) {
         // api 요청이면 에러코드 return
         if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {

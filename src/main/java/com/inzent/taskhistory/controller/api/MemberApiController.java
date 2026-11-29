@@ -27,7 +27,7 @@ public class MemberApiController {
         return new IdResponse(memberService.signup(request));
     }
 
-    // 내 정보 조회 (회원). 인터셉터가 이번 요청에서 조회한 회원을 그대로 쓴다
+    // 내 정보 조회 (회원). 인터셉터가 이번 요청에서 조회한 회원을 그대로 쓴다 (@RequestAttribute로 받음)
     @GetMapping("/me")
     public MemberResponse me(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember) {
         return MemberResponse.from(loginMember);

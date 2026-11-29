@@ -17,14 +17,15 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
+// 값은 setter 없이 update() 같은 메서드로만 바꾼다. 규칙(사유 필수, 진행도 계산)을 빠뜨리지 않게 한 곳에 모은다
 @Entity
 @Table(name = "tasks")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // JPA가 객체를 만들 때 쓰는 기본 생성자. 밖에서 빈 객체를 못 만들게 protected
 public class Task {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // 번호는 DB(MySQL AUTO_INCREMENT)가 매긴다
     private Long id;
 
     // 동시 수정 확인용. 다른 사람이 먼저 바꿨으면 저장할 때 실패한다
@@ -33,7 +34,7 @@ public class Task {
     private int version;
 
     // 등록할 때 정하고 바꾸지 않는다
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY) // 필요할 때만 조회 (기본값 EAGER면 매번 함께 조회돼서 쿼리가 무거워짐)
     @JoinColumn(name = "space_id", nullable = false, updatable = false)
     private Space space;
 
@@ -56,7 +57,7 @@ public class Task {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
-    @Enumerated(EnumType.STRING)
+    @Enumerated(EnumType.STRING) // 이름으로 저장 (순서 번호로 저장하면 enum 순서를 바꿀 때 데이터가 틀어짐)
     @Column(nullable = false)
     private Importance importance;
 
@@ -64,18 +65,18 @@ public class Task {
     @Column(nullable = false)
     private TaskStatus status;
 
-    // 직접 입력하지 않는다. 하위 작업이 없고 완료가 아니면 null
-    @JdbcTypeCode(SqlTypes.TINYINT)
+    // 직접 입력하지 않는다. 하위 작업이 없고 완료가 아니면 null (null을 담으려고 int가 아닌 Integer)
+    @JdbcTypeCode(SqlTypes.TINYINT) // DB 칼럼이 TINYINT라서 맞춘다 (validate 통과)
     private Integer progress;
 
     @Column(nullable = false)
     private LocalDate dueDate;
 
-    @CreationTimestamp
+    @CreationTimestamp // 처음 저장할 때 시각을 자동으로 넣는다
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
+    @UpdateTimestamp // 바뀐 내용을 저장할 때 시각을 자동으로 바꾼다 (목록 정렬 기준)
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 

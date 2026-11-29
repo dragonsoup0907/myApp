@@ -57,7 +57,7 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
     @Query("select count(s) from Subtask s where s.task.space.id = :spaceId")
     long countBySpaceId(@Param("spaceId") Long spaceId);
 
-    @Modifying
+    @Modifying // 한 건씩 조회해서 지우지 않고 delete 쿼리 한 번으로 지운다
     @Query("delete from Subtask s where s.task.id = :taskId")
     void deleteByTaskId(@Param("taskId") Long taskId);
 

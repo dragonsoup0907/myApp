@@ -483,10 +483,10 @@ webapp
 |---|---|---|
 | `GET /api/spaces` | 회원 | → `[{ id, name, ownerName, memberCount, isOwner }]` 내가 멤버인 스페이스 |
 | `POST /api/spaces` | 회원 | `{ name }` → 201 `{ id }` |
-| `GET /api/spaces/{spaceId}` | 멤버 | → `{ id, name, owner: { id, name }, isOwner, epicCount, taskCount, subtaskCount }` |
+| `GET /api/spaces/{spaceId}` | 멤버 | → `{ id, name, isOwner, epicCount, taskCount, subtaskCount }` |
 | `PATCH /api/spaces/{spaceId}` | 주인 | `{ name }` → 200 |
 | `DELETE /api/spaces/{spaceId}` | 주인 | → 204 영구 삭제 (FR-SPC-13). 경고창 건수는 `GET /api/spaces/{spaceId}`의 `epicCount`, `taskCount`, `subtaskCount` |
-| `GET /api/spaces/{spaceId}/members` | 멤버 | → `[{ memberId, name, email, isOwner, joinedAt }]` |
+| `GET /api/spaces/{spaceId}/members` | 멤버 | → `[{ memberId, name, email, isOwner }]` |
 | `POST /api/spaces/{spaceId}/members` | 주인 | `{ email }` → 201 멤버 1건 |
 | `DELETE /api/spaces/{spaceId}/members/{memberId}` | 주인 | → 204 내보내기 |
 | `DELETE /api/spaces/{spaceId}/members/me` | 멤버 | → 204 나가기 |
@@ -528,19 +528,16 @@ webapp
 파라미터: `epicId`, `importance`, `keyword`, `mine`(boolean), `due`(`SOON` | `DELAY`) — 모두 선택
 ```json
 {
-  "spaceId": 3,
   "columns": [
     {
       "column": "IN_PROGRESS",
-      "count": 2,
       "cards": [
         {
           "id": 12, "title": "배치 개선", "status": "IN_PROGRESS", "progress": 40,
           "subtaskDone": 2, "subtaskTotal": 5,
           "importance": "HIGH", "epic": { "id": 2, "name": "검색 개편" },
           "assignee": { "id": 3, "name": "홍길동", "left": false },
-          "dueDate": "2026-12-01", "dDay": "D-3",
-          "updatedAt": "2026-11-27T10:00:00", "version": 4
+          "dueDate": "2026-12-01", "dDay": "D-3", "version": 4
         }
       ]
     }
@@ -554,10 +551,9 @@ webapp
 파라미터: `days` (7 기본, 14, 30만 허용 — FR-SUM-09 구현 시)
 ```json
 {
-  "spaceId": 3, "days": 7,
   "recent": { "created": 4, "updated": 11, "completed": 3, "dueSoon": 2 },
   "statusCounts": [ { "status": "WAITING", "count": 5 } ],
-  "workload": [ { "memberId": 3, "name": "홍길동", "left": false, "count": 4, "percent": 40 } ],
+  "workload": [ { "name": "홍길동", "left": false, "count": 4, "percent": 40 } ],
   "activities": [
     {
       "type": "HISTORY", "id": 501, "taskId": 12, "taskTitle": "배치 개선", "taskStatus": "IN_PROGRESS",
@@ -570,36 +566,25 @@ webapp
       "createdAt": "2026-11-27T09:00:00"
     }
   ],
-  "weekly": { "weekStart": "2026-11-23", "weekEnd": "2026-11-29", "myDoneCount": 3, "myDoneTitles": ["배치 개선", "문서 정리", "옛 기능 정리"] }
+  "weekly": { "weekStart": "2026-11-23", "weekEnd": "2026-11-29", "myDoneTitles": ["배치 개선", "문서 정리", "옛 기능 정리"] }
 }
 ```
 - `statusCounts` 3개 모두 포함(0건 포함). `weekly`는 주간보고 카드 표시용(이번 주, 내 업무). CONTENT 활동은 `beforeValue`/`afterValue`를 `null`로.
 - `activities`는 히스토리와 삭제 기록을 시간 내림차순으로 합친 처음 20건. 더 불러오기는 `GET /api/spaces/{spaceId}/summary/activities?before={마지막 createdAt}&beforeType={마지막 type}&beforeId={마지막 id}` → 다음 20건. 정렬 기준은 (시각, 종류, id) 내림차순이고, 같은 초에 여러 건이 있어도 빠지지 않도록 두 테이블을 각각 40건씩 읽어 합친 뒤 기준 항목보다 오래된 것만 20건 자른다. `taskStatus`는 업무의 현재 상태(배지용).
 - 날짜 묶음·상대 시간은 화면(JS)에서 `createdAt`으로 계산한다.
 
-### 6.6-1 `GET /api/spaces/{spaceId}/weekly-report` — 주간보고 데이터
+### 6.6-1 `GET /api/spaces/{spaceId}/weekly-report` — 내 주간보고 데이터
 파라미터: `weekStart`(선택, 월요일 날짜 `yyyy-MM-dd`, 없으면 이번 주. 월요일이 아니거나 미래 주면 `VALIDATION_FAILED`)
 ```json
 {
-  "spaceName": "통합 검색", "weekStart": "2026-11-23", "weekEnd": "2026-11-29",
-  "memberName": "홍길동",
+  "weekStart": "2026-11-23", "weekEnd": "2026-11-29",
   "tasks": [
-    {
-      "id": 12, "title": "배치 개선", "completedAt": "2026-11-27T16:10:00",
-      "assignee": { "id": 3, "name": "홍길동", "left": false },
-      "mine": true,
-      "doneSubtasks": ["API 설계", "화면 작업"]
-    },
-    {
-      "id": 15, "title": "화면 개편", "completedAt": "2026-11-28T11:00:00",
-      "assignee": { "id": 4, "name": "김철수", "left": false },
-      "mine": false,
-      "doneSubtasks": ["버튼 디자인"]
-    }
+    { "title": "배치 개선", "doneSubtasks": ["API 설계", "화면 작업"] },
+    { "title": "화면 개편", "doneSubtasks": ["버튼 디자인"] }
   ]
 }
 ```
-- 권한: 스페이스 멤버. `tasks`는 완료 시각 오래된 순. `mine = false`는 남의 업무 안의 내 하위 작업(FR-WR-12)이고, `completedAt`은 그 하위 작업을 마지막으로 완료한 시각, `doneSubtasks`는 내가 완료한 것만.
+- 권한: 스페이스 멤버. `tasks`는 완료 시각 오래된 순(시각은 정렬에만 쓰고 보내지 않는다). 남의 업무 안의 내 하위 작업(FR-WR-12)은 내가 완료한 하위 작업만 `doneSubtasks`에 들어간다.
 - 쿼리는 "업무별 마지막 STATUS→DONE 히스토리 시각"을 `group by task` + `max(createdAt)`로 구하고, 주 범위와 지금 상태 완료를 조건으로 건다. 하위 작업은 업무 id 목록으로 한 번에 조회한다(N+1 방지).
 
 ### 6.7 화면 주소

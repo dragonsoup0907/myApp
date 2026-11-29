@@ -76,6 +76,7 @@ document.getElementById('addSubtaskRow').addEventListener('click', () => {
 function changedFields(values) {
     const body = {};
     if (values.title !== original.title) body.title = values.title;
+    // textarea는 줄바꿈을 \r\n으로 보내서, 그대로 비교하면 안 바꿔도 바뀐 것으로 보인다
     if (values.content.replace(/\r\n/g, '\n') !== original.content) body.content = values.content;
     if (values.importance !== original.importance) body.importance = values.importance;
     if (values.dueDate !== original.dueDate) body.dueDate = values.dueDate;

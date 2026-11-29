@@ -126,6 +126,7 @@
     <p><button type="button" id="copyButton">복사</button> <span id="copied" class="muted"></span></p>
 </dialog>
 
+<%-- 탭 내용 JS를 모두 먼저 불러 두고(탭 전환 때 바로 쓰려고), 탭을 다루는 space.js를 마지막에 불러 시작한다 --%>
 <script src="${pageContext.request.contextPath}/static/js/board.js"></script>
 <script src="${pageContext.request.contextPath}/static/js/task-list.js"></script>
 <script src="${pageContext.request.contextPath}/static/js/summary.js"></script>

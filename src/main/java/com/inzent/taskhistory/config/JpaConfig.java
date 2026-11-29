@@ -20,10 +20,10 @@ import java.util.Properties;
 @Configuration
 @EnableTransactionManagement // @Transactional 동작 
 @EnableJpaRepositories(basePackages = "com.inzent.taskhistory.repository") // 적용 대상
-@PropertySource("classpath:jdbc-${spring.profiles.active}.properties") // jdbc.properties 로드
+@PropertySource("classpath:jdbc-${spring.profiles.active}.properties") // DB 접속 정보는 소스에 넣지 않고 환경별 파일로 (git에 올리지 않음)
 public class JpaConfig {
     
-    // DB 연결
+    // DB 연결. HikariCP는 연결을 미리 만들어 두고 다시 쓴다 (요청마다 새로 연결하면 느림)
     @Bean
     public DataSource dataSource(Environment env) {
         HikariConfig config = new HikariConfig();
@@ -44,7 +44,7 @@ public class JpaConfig {
 
         Properties props = new Properties();
         props.put("hibernate.hbm2ddl.auto", "validate"); // 엔티티와 테이블이 다르면 시작할 때 실패
-        // 필드 이름 employeeNo → 칼럼 이름 employee_no 로 자동 변환 (Spring Boot 기본값과 같음)
+        // 필드 이름 loginFailCount → 칼럼 이름 login_fail_count 로 자동 변환 (Spring Boot 기본값과 같음)
         props.put("hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy");
         emf.setJpaProperties(props);

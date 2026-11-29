@@ -53,10 +53,11 @@ const Summary = {
 
         // 최근 활동: 처음 20건, 끝까지 내리면 20건씩 더
         this.activities = data.activities;
-        this.noMore = data.activities.length < 20;
+        this.noMore = data.activities.length < 20;   // 20건보다 적게 왔으면 더 없다
         this.renderActivities();
         document.getElementById('activityBox').addEventListener('scroll', (e) => {
             const box = e.target;
+            // 바닥에서 20px 안쪽까지 내려오면 미리 불러온다 (정확히 바닥에 닿아야만 불러오면 잘 안 걸린다)
             if (box.scrollTop + box.clientHeight >= box.scrollHeight - 20) this.loadMore();
         });
     },

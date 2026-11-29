@@ -33,7 +33,7 @@ public class WeeklyReportService {
      * 1) 내가 담당자인 업무 중 그 주에 마지막으로 완료된 업무 + 그 업무의 완료한 하위 작업
      * 2) 남의 업무 안에서 그 주에 완료한 내 하위 작업 + 그 업무 제목
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public WeeklyReportResponse report(Long spaceId, Member loginMember, LocalDate weekStart) {
         spaceAccess.requireMember(spaceId, loginMember);
 

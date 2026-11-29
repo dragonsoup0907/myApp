@@ -48,7 +48,7 @@ public interface TaskHistoryRepository extends JpaRepository<TaskHistory, Long> 
     List<TaskTime> findLastCompletedBetween(@Param("spaceId") Long spaceId,
                                             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
-    @Modifying
+    @Modifying // 한 건씩 조회해서 지우지 않고 delete 쿼리 한 번으로 지운다
     @Query("delete from TaskHistory h where h.task.id = :taskId")
     void deleteByTaskId(@Param("taskId") Long taskId);
 

@@ -29,7 +29,7 @@ public class SubtaskService {
     private final TaskRepository taskRepository;
 
     // 하위 작업 상세: 상위 업무 정보와 함께
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public SubtaskDetailResponse getDetail(Long taskId, Long subtaskId, Member loginMember) {
         Task task = taskService.findTask(taskId);
         spaceAccess.requireMember(task.getSpace().getId(), loginMember);

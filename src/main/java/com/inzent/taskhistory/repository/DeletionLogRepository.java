@@ -21,7 +21,7 @@ public interface DeletionLogRepository extends JpaRepository<DeletionLog, Long> 
     List<DeletionLog> findRecent(@Param("spaceId") Long spaceId, @Param("before") LocalDateTime before,
                                  Pageable pageable);
 
-    @Modifying
+    @Modifying // 한 건씩 조회해서 지우지 않고 delete 쿼리 한 번으로 지운다
     @Query("delete from DeletionLog d where d.space.id = :spaceId")
     void deleteBySpaceId(@Param("spaceId") Long spaceId);
 }

@@ -36,7 +36,7 @@ public class SpaceService {
     private final DeletionLogRepository deletionLogRepository;
 
     // 내 스페이스 목록
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public List<SpaceListResponse> list(Member loginMember) {
         List<Space> spaces = spaceRepository.findByMemberId(loginMember.getId());
 

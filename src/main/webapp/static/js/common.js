@@ -6,7 +6,7 @@ async function api(method, url, body) {
         options.body = JSON.stringify(body);
     }
     const res = await fetch(CTX + '/api' + url, options);
-    const data = res.status === 204 ? null : await res.json();
+    const data = res.status === 204 ? null : await res.json();   // 204(삭제 등)는 본문이 없어서 읽지 않는다
     if (!res.ok) {
         // 로그인이 필요하면 로그인 화면으로
         if (data && data.code === 'UNAUTHENTICATED') {
@@ -197,6 +197,7 @@ const memberCache = {};
 function loadSpaceMembers(spaceId) {
     if (!memberCache[spaceId]) {
         memberCache[spaceId] = api('GET', `/spaces/${spaceId}/members`).then(list => {
+            // 내 이름에 "(나)"를 붙이려고 내 id도 함께 받아 둔다
             return api('GET', '/members/me').then(me => {
                 list.forEach(m => m.isMe = m.memberId === me.id);
                 return list;
@@ -258,6 +259,8 @@ function memberPicker(input, spaceId, initial, onSelect) {
 
     input.addEventListener('focus', () => { input.select(); render(); });
     input.addEventListener('input', render);
+    // 목록을 누르는 순간 칸에서 포커스가 빠져서(blur) 목록이 먼저 닫히면 선택이 안 된다
+    // 그래서 선택은 mousedown(누르는 순간)에 하고, 닫기는 조금 늦춘다
     input.addEventListener('blur', () => setTimeout(close, 150));
     list.addEventListener('mousedown', e => {
         const row = e.target.closest('[data-i]');

@@ -31,7 +31,7 @@ public interface SpaceMemberRepository extends JpaRepository<SpaceMember, Long> 
             """)
     List<IdCount> countBySpaceIds(@Param("spaceIds") Collection<Long> spaceIds);
 
-    @Modifying
+    @Modifying // 한 건씩 조회해서 지우지 않고 delete 쿼리 한 번으로 지운다
     @Query("delete from SpaceMember sm where sm.space.id = :spaceId")
     void deleteBySpaceId(@Param("spaceId") Long spaceId);
 }

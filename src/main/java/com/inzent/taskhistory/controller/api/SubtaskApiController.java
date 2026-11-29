@@ -12,7 +12,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-// 하위 작업 API. 모두 업무 상세 전체를 돌려줘서 화면이 진행도·상태·히스토리를 한 번에 다시 그린다
+// 하위 작업 API. 수정·추가·삭제는 업무 상세 전체를 돌려줘서 화면이 진행도·상태·히스토리를 한 번에 다시 그린다
+// (하위 작업 하나가 바뀌어도 업무의 진행도·상태가 같이 바뀌기 때문)
 @RestController
 @RequestMapping("/api/tasks/{taskId}/subtasks")
 @RequiredArgsConstructor

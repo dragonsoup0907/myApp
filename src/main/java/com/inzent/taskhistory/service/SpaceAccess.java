@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 // 스페이스 권한 검사. 멤버·주인 확인을 서비스마다 따로 쓰지 않고 여기서만 한다
+// 서비스에서만 쓰고, RootConfig가 service 패키지를 읽기 때문에 여기에 둔다
 @Component
 @RequiredArgsConstructor
 public class SpaceAccess {

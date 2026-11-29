@@ -13,17 +13,18 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "members")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // JPA가 객체를 만들 때 쓰는 기본 생성자. 밖에서 빈 객체를 못 만들게 protected
 public class Member {
 
+    // 비밀번호를 계속 대입해 보는 공격을 막기 위해 5번 틀리면 15분 잠근다
     private static final int MAX_LOGIN_FAIL = 5;
     private static final long LOCK_MINUTES = 15;
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // 번호는 DB(MySQL AUTO_INCREMENT)가 매긴다
     private Long id;
 
-    @Column(name = "pwd", nullable = false)
+    @Column(name = "pwd", nullable = false) // DB 칼럼 이름이 pwd라서 지정 (필드 이름은 뜻이 분명한 password)
     private String password;
 
     @Column(nullable = false, length = 50)
@@ -33,13 +34,13 @@ public class Member {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @JdbcTypeCode(SqlTypes.TINYINT)
+    @JdbcTypeCode(SqlTypes.TINYINT) // DB 칼럼이 TINYINT라서 맞춘다 (validate 통과)
     @Column(nullable = false)
     private int loginFailCount;
 
     private LocalDateTime lockedAt;
 
-    @CreationTimestamp
+    @CreationTimestamp // 처음 저장할 때 시각을 자동으로 넣는다
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

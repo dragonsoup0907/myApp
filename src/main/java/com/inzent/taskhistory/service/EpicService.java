@@ -30,7 +30,7 @@ public class EpicService {
     private final DeletionLogRepository deletionLogRepository;
 
     // 에픽 목록: 이름 검색, 이름순, 업무 수
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public List<EpicResponse> list(Long spaceId, Member loginMember, String keyword) {
         spaceAccess.requireMember(spaceId, loginMember);
 

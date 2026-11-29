@@ -1,4 +1,5 @@
 // 업무 탭 - 보드 보기: 칸 3개(대기중, 진행중, 완료), 카드를 끌어 다른 칸에 놓으면 상태가 바뀐다
+// 칸 이름은 Jira 보드 칸처럼 짧게 쓴다 (상태 이름 LABELS.status의 "대기중"과 다름)
 const COLUMN_NAMES = { WAITING: '대기', IN_PROGRESS: '진행 중', DONE: '완료' };
 const IMPORTANCE_ORDER = ['HIGH', 'MEDIUM', 'LOW'];
 
@@ -127,6 +128,7 @@ const Board = {
             return;
         }
 
+        // 응답을 기다리지 않고 카드를 먼저 옮겨서 바로 반응하게 보이고, 끝나면 서버 값으로 다시 그린다 (실패하면 원래 칸으로 돌아감)
         column.appendChild(card);
         try {
             await api('PATCH', '/tasks/' + card.dataset.id, { status, version: Number(card.dataset.version) });

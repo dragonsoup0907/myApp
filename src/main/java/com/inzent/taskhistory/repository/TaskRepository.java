@@ -18,7 +18,7 @@ import java.util.Optional;
 
 public interface TaskRepository extends JpaRepository<Task, Long> {
 
-    // 상세 조회: 스페이스, 에픽, 작성자, 담당자를 함께 가져옴
+    // 상세 조회: 스페이스, 에픽, 작성자, 담당자를 함께 가져옴 (따로 가져오면 쿼리가 4번 더 나감)
     @Query("""
             select t from Task t
             join fetch t.space join fetch t.epic join fetch t.writer join fetch t.assignee
@@ -42,6 +42,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                    or exists (select 1 from Subtask st where st.task = t and st.assignee.id = :mineId))
             order by t.updatedAt desc, t.id desc
             """,
+            // join fetch가 들어간 쿼리는 건수 세기에 쓸 수 없어서 건수 쿼리를 따로 둔다
             countQuery = """
             select count(t) from Task t join t.writer w join t.assignee a
             where t.space.id = :spaceId
@@ -149,7 +150,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Query("select t from Task t join fetch t.assignee where t.id in :ids")
     List<Task> findWithAssigneeByIdIn(@Param("ids") Collection<Long> ids);
 
-    @Modifying
+    @Modifying // 한 건씩 조회해서 지우지 않고 delete 쿼리 한 번으로 지운다
     @Query("delete from Task t where t.space.id = :spaceId")
     void deleteBySpaceId(@Param("spaceId") Long spaceId);
 }

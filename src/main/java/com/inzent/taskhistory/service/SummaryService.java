@@ -36,7 +36,7 @@ public class SummaryService {
     private final WeeklyReportService weeklyReportService;
 
     // 요약 화면 데이터 한 번에
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public SummaryResponse summary(Long spaceId, Member loginMember) {
         spaceAccess.requireMember(spaceId, loginMember);
         LocalDateTime now = LocalDateTime.now();
@@ -112,6 +112,7 @@ public class SummaryService {
      * before·beforeType·beforeId가 있으면 그 항목보다 오래된 것만 (더 불러오기)
      */
     private List<ActivityResponse> activities(Long spaceId, LocalDateTime before, String beforeType, Long beforeId) {
+        // 처음이면 지금까지 전부 (방금 같은 초에 저장된 것도 빠지지 않게 1초 뒤까지)
         LocalDateTime until = before == null ? LocalDateTime.now().plusSeconds(1) : before;
         PageRequest limit = PageRequest.of(0, ACTIVITY_FETCH);
 

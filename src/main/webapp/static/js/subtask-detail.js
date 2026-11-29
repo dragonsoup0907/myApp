@@ -58,7 +58,7 @@ form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = {};
     const title = form.elements['title'].value.trim();
-    const content = form.elements['content'].value.replace(/\r\n/g, '\n');
+    const content = form.elements['content'].value.replace(/\r\n/g, '\n');   // textarea 줄바꿈(\r\n)을 저장된 값(\n)과 맞춰 비교
     if (title !== subtask.title) body.title = title;
     if (assigneeSelect.value.id !== subtask.assignee.id) body.assigneeId = assigneeSelect.value.id;
     if (form.elements['done'].checked !== subtask.done) body.done = form.elements['done'].checked;

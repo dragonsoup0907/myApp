@@ -64,5 +64,6 @@
     dialog .list div { padding: 6px; border-bottom: 1px solid #eee; cursor: pointer; }
     dialog .list div:hover { background: #f0f4fa; }
 </style>
+<%-- 앱이 / 가 아닌 주소(예: /taskhistory)에 배포돼도 JS의 주소가 맞도록 context path를 넘긴다 --%>
 <script>const CTX = '${pageContext.request.contextPath}';</script>
 <script src="${pageContext.request.contextPath}/static/js/common.js"></script>

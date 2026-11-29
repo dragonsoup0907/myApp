@@ -32,9 +32,9 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(loginCheckInterceptor)
                 .addPathPatterns("/**") // 모든곳에 적용
-                .excludePathPatterns(   // 에외 처리
+                .excludePathPatterns(   // 예외 처리
                         "/login", "/signup",                              // 로그인, 회원가입 화면
-                        "/api/auth/login", "/api/members",                // 비회원 API (로그인, 회원가입)
+                        "/api/auth/login", "/api/members",                // 비회원 API (로그인, 회원가입). /api/members/me 는 주소가 달라서 로그인 필요
                         "/static/**");                                    // JS
     }
 }

@@ -79,7 +79,7 @@ public class TaskService {
     }
 
     // 업무 상세
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public TaskDetailResponse getDetail(Long taskId, Member loginMember) {
         Task task = findTask(taskId);
         spaceAccess.requireMember(task.getSpace().getId(), loginMember);
@@ -94,6 +94,7 @@ public class TaskService {
         spaceAccess.requireMember(spaceId, loginMember);
 
         // 화면이 본 뒤에 다른 사람이 먼저 바꿨으면 저장하지 않는다
+        // (화면을 오래 열어 둔 경우는 여기서, 정확히 같은 순간에 저장한 경우는 @Version이 막는다)
         if (request.version() != task.getVersion()) {
             throw new BusinessException(ErrorCode.TASK_CONFLICT);
         }
@@ -221,7 +222,7 @@ public class TaskService {
         return TaskDetailResponse.of(task, subtasks, histories, memberIds, LocalDate.now());
     }
 
-    // 업무들의 하위 작업 전체 수, 완료 수 (보드에서도 쓴다)
+    // 업무들의 하위 작업 전체 수, 완료 수 (보드에서도 쓴다). 업무마다 따로 세면 쿼리가 업무 수만큼 나가서 한 번에 센다
     void countSubtasks(List<Task> tasks, Map<Long, Long> totals, Map<Long, Long> dones) {
         List<Long> taskIds = new ArrayList<>();
         for (Task task : tasks) {

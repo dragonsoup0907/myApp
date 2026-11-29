@@ -28,7 +28,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor { // 컨트롤�
         
         // 로그인 안한 경우
         if (member == null) {
-            // API 요청은 401 JSON
+            // API 요청은 401 JSON (화면 JS가 받아서 로그인 화면으로 보낸다)
             if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
                 throw new BusinessException(ErrorCode.UNAUTHENTICATED);
             }
@@ -58,7 +58,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor { // 컨트롤�
             return null;
         }
         
-        // 세션의 memberId 활용해서 DB에서 사용자 정보 조회
+        // 세션에는 id만 두고 매번 DB에서 조회한다. 이름·이메일을 바꾸면 바로 반영되고 세션이 가벼워진다
         return memberRepository.findById(memberId).orElse(null);
     }
 }
