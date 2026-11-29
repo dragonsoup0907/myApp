@@ -19,7 +19,6 @@
     .toggle.on { background: #0b5cad; color: #fff; }
 
     /* 보드 */
-    .lane-title { font-weight: bold; margin: 12px 0 4px; }
     .board { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; }
     .column { flex: 1 0 240px; background: #f4f5f7; border-radius: 6px; padding: 8px; min-height: 80px; }
     .column.drop { outline: 2px dashed #0b5cad; }

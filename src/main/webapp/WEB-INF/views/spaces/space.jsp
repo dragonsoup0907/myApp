@@ -48,14 +48,6 @@
             <option value="DONE">완료</option>
         </select>
         <label><input type="checkbox" id="fMine"> 내 업무</label>
-        <button type="button" class="toggle board-only" data-due="SOON">마감 임박</button>
-        <button type="button" class="toggle board-only" data-due="DELAY">지연</button>
-        <select id="fSwimlane" class="board-only">
-            <option value="">스윔레인 없음</option>
-            <option value="epic">에픽별</option>
-            <option value="assignee">담당자별</option>
-            <option value="importance">중요도별</option>
-        </select>
         <a id="newTaskLink" href="${pageContext.request.contextPath}/spaces/${spaceId}/tasks/new">+ 업무 등록</a>
     </div>
     <div id="boardView"></div>

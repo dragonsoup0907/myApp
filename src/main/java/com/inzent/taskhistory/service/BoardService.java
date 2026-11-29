@@ -1,7 +1,5 @@
 package com.inzent.taskhistory.service;
 
-import com.inzent.taskhistory.common.BusinessException;
-import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.domain.Task;
 import com.inzent.taskhistory.domain.TaskStatus;
@@ -22,8 +20,6 @@ public class BoardService {
 
     // 완료 칸은 최근 14일 안에 수정된 업무만 보여 준다
     private static final long DONE_DAYS = 14;
-    // 마감 임박 = D-3 이내
-    private static final long SOON_DAYS = 3;
 
     private final SpaceAccess spaceAccess;
     private final TaskRepository taskRepository;
@@ -35,18 +31,6 @@ public class BoardService {
         spaceAccess.requireMember(spaceId, loginMember);
         LocalDate today = LocalDate.now();
 
-        // 마감일 필터: 마감 임박은 오늘~3일 뒤, 지연은 어제까지
-        LocalDate dueFrom = null;
-        LocalDate dueTo = null;
-        if ("SOON".equals(condition.due())) {
-            dueFrom = today;
-            dueTo = today.plusDays(SOON_DAYS);
-        } else if ("DELAY".equals(condition.due())) {
-            dueTo = today.minusDays(1);
-        } else if (condition.due() != null && !condition.due().isBlank()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
-        }
-
         // 검색어가 비어 있으면 조건에서 뺀다
         String title = condition.keyword();
         if (title != null && title.isBlank()) {
@@ -55,7 +39,7 @@ public class BoardService {
         Long mineId = Boolean.TRUE.equals(condition.mine()) ? loginMember.getId() : null;
 
         List<Task> tasks = taskRepository.findForBoard(spaceId, LocalDateTime.now().minusDays(DONE_DAYS),
-                condition.importance(), condition.epicId(), title, mineId, dueFrom, dueTo);
+                condition.importance(), condition.epicId(), title, mineId);
 
         // 칸 안 정렬: 중요도(상→하), 마감일(빠른 순), 수정일(최신 순)
         // DB에서 중요도를 문자열로 정렬하면 HIGH, LOW, MEDIUM 순이 돼서 enum 순서로 자바에서 정렬한다

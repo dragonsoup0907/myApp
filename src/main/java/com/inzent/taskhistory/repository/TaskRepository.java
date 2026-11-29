@@ -63,7 +63,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                       Pageable pageable);
 
     // 보드: 스페이스 안 전체(페이지 없음). 완료는 doneSince 이후 수정분만
-    // 마감일 범위(dueFrom~dueTo)를 주면 완료가 아닌 업무만 본다
     @Query("""
             select t from Task t join fetch t.epic e join fetch t.assignee a
             where t.space.id = :spaceId
@@ -73,18 +72,13 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
               and (:title is null or t.title like concat('%', :title, '%'))
               and (:mineId is null or a.id = :mineId
                    or exists (select 1 from Subtask st where st.task = t and st.assignee.id = :mineId))
-              and (:dueFrom is null or t.dueDate >= :dueFrom)
-              and (:dueTo is null or t.dueDate <= :dueTo)
-              and ((:dueFrom is null and :dueTo is null) or t.status <> com.inzent.taskhistory.domain.TaskStatus.DONE)
             """)
     List<Task> findForBoard(@Param("spaceId") Long spaceId,
                             @Param("doneSince") LocalDateTime doneSince,
                             @Param("importance") Importance importance,
                             @Param("epicId") Long epicId,
                             @Param("title") String title,
-                            @Param("mineId") Long mineId,
-                            @Param("dueFrom") LocalDate dueFrom,
-                            @Param("dueTo") LocalDate dueTo);
+                            @Param("mineId") Long mineId);
 
     // 내 업무: 내가 멤버인 모든 스페이스, 완료는 includeDone일 때만, 마감일 순
     @Query(value = """

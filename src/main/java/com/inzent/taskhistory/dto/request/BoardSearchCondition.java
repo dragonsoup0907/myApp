@@ -7,7 +7,6 @@ public record BoardSearchCondition(
         Long epicId,
         Importance importance,
         String keyword,      // 제목 검색
-        Boolean mine,        // true면 내 업무만
-        String due           // SOON(D-3 이내) 또는 DELAY(지연)
+        Boolean mine         // true면 내 업무만
 ) {
 }

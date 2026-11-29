@@ -1,14 +1,13 @@
 // 업무 탭 - 보드 보기: 칸 3개(대기중, 진행중, 완료), 카드를 끌어 다른 칸에 놓으면 상태가 바뀐다
 // 칸 이름은 Jira 보드 칸처럼 짧게 쓴다 (상태 이름 LABELS.status의 "대기중"과 다름)
 const COLUMN_NAMES = { WAITING: '대기', IN_PROGRESS: '진행 중', DONE: '완료' };
-const IMPORTANCE_ORDER = ['HIGH', 'MEDIUM', 'LOW'];
 
 const Board = {
     data: null,
 
     async load(filters) {
         const params = new URLSearchParams();
-        for (const key of ['epicId', 'importance', 'keyword', 'due']) {
+        for (const key of ['epicId', 'importance', 'keyword']) {
             if (filters[key]) params.set(key, filters[key]);
         }
         if (filters.mine) params.set('mine', 'true');
@@ -21,26 +20,13 @@ const Board = {
         this.render();
     },
 
-    // 스윔레인에 따라 가로 줄로 묶어서 그린다
     render() {
         if (!this.data) return;
-        const swimlane = Space.filters.swimlane;
-        const allCards = this.data.columns.flatMap(c => c.cards);
         const box = document.getElementById('boardView');
-
-        let html = '';
-        for (const lane of this.lanes(allCards, swimlane)) {
-            if (swimlane) {
-                html += `<div class="lane-title">${lane.title} <span class="muted">${lane.cards.length}건</span></div>`;
-            }
-            html += '<div class="board">' + this.data.columns.map(column => {
-                const cards = lane.cards.filter(card => card.status === column.column);
-                return `<div class="column" data-status="${column.column}">
-                    <h4>${COLUMN_NAMES[column.column]} <span class="muted">${cards.length}</span></h4>
-                    ${cards.length === 0 ? '<p class="muted">업무가 없습니다.</p>' : cards.map(c => this.cardHtml(c)).join('')}
-                </div>`;
-            }).join('') + '</div>';
-        }
+        let html = '<div class="board">' + this.data.columns.map(column => `<div class="column" data-status="${column.column}">
+                <h4>${COLUMN_NAMES[column.column]} <span class="muted">${column.cards.length}</span></h4>
+                ${column.cards.length === 0 ? '<p class="muted">업무가 없습니다.</p>' : column.cards.map(c => this.cardHtml(c)).join('')}
+            </div>`).join('') + '</div>';
         html += `<p class="muted">완료 칸은 최근 14일 안에 수정된 업무만 보여 줍니다.
                  <a href="#" id="olderDone">그 이전 업무는 목록에서 확인</a></p>`;
         box.innerHTML = html;
@@ -50,28 +36,6 @@ const Board = {
             Space.openList({ status: 'DONE' });
         });
         this.bindDragAndDrop(box);
-    },
-
-    // 가로 줄 나누기: 없음이면 한 줄, 에픽·담당자는 이름순, 중요도는 상→하
-    lanes(cards, swimlane) {
-        if (!swimlane) return [{ title: '', cards }];
-        const groups = new Map();
-        for (const card of cards) {
-            let key, title;
-            if (swimlane === 'epic') {
-                key = card.epic.name;
-                title = esc(card.epic.name);
-            } else if (swimlane === 'assignee') {
-                key = card.assignee.name + '#' + card.assignee.id;
-                title = personHtml(card.assignee);
-            } else {
-                key = IMPORTANCE_ORDER.indexOf(card.importance);
-                title = '중요도 ' + label('importance', card.importance);
-            }
-            if (!groups.has(key)) groups.set(key, { key, title, cards: [] });
-            groups.get(key).cards.push(card);
-        }
-        return [...groups.values()].sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
     },
 
     cardHtml(c) {

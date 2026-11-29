@@ -7,7 +7,7 @@ const Space = {
     view: 'board',
     page: 1,
     // 공통 필터 + 보기별 필터. 주소(쿼리 문자열)와 같은 값을 갖는다
-    filters: { keyword: '', epicId: '', importance: '', mine: false, due: '', swimlane: '', searchType: 'TITLE', status: '' },
+    filters: { keyword: '', epicId: '', importance: '', mine: false, searchType: 'TITLE', status: '' },
 
     // 탭 열기. push가 true면 주소를 바꿔 뒤로 가기에 남긴다
     showTab(tab, push) {
@@ -26,9 +26,7 @@ const Space = {
     // 업무 탭 내용: 보기에 따라 보드 또는 목록
     loadTasks() {
         document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === this.view));
-        document.querySelectorAll('.board-only').forEach(el => el.classList.toggle('hidden', this.view !== 'board'));
         document.querySelectorAll('.list-only').forEach(el => el.classList.toggle('hidden', this.view !== 'list'));
-        document.querySelectorAll('[data-due]').forEach(b => b.classList.toggle('on', b.dataset.due === this.filters.due));
         document.getElementById('boardView').classList.toggle('hidden', this.view !== 'board');
         document.getElementById('listView').classList.toggle('hidden', this.view !== 'list');
         if (this.view === 'board') {
@@ -129,7 +127,6 @@ const Space = {
         document.getElementById('fStatus').value = this.filters.status;
         document.getElementById('fSearchType').value = this.filters.searchType;
         document.getElementById('fMine').checked = this.filters.mine;
-        document.getElementById('fSwimlane').value = this.filters.swimlane;
     },
 
     // 에픽 필터 선택 상자 채우기 (에픽 탭에서 바뀌면 다시 부른다)
@@ -173,10 +170,6 @@ window.addEventListener('popstate', () => {
 
 // 업무 탭 도구 모음
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => Space.setView(b.dataset.view)));
-document.querySelectorAll('[data-due]').forEach(b => b.addEventListener('click', () => {
-    // 같은 버튼을 다시 누르면 끈다
-    Space.applyFilters({ due: Space.filters.due === b.dataset.due ? '' : b.dataset.due });
-}));
 document.getElementById('fSearch').addEventListener('click', () => Space.applyFilters({
     keyword: document.getElementById('fKeyword').value.trim(),
     searchType: document.getElementById('fSearchType').value
@@ -188,11 +181,6 @@ document.getElementById('fEpic').addEventListener('change', (e) => Space.applyFi
 document.getElementById('fImportance').addEventListener('change', (e) => Space.applyFilters({ importance: e.target.value }));
 document.getElementById('fStatus').addEventListener('change', (e) => Space.applyFilters({ status: e.target.value }));
 document.getElementById('fMine').addEventListener('change', (e) => Space.applyFilters({ mine: e.target.checked }));
-document.getElementById('fSwimlane').addEventListener('change', (e) => {
-    Space.filters.swimlane = e.target.value;
-    Space.updateUrl(false);
-    Board.render();    // 다시 받지 않고 묶음만 바꾼다
-});
 
 // 처음 열기
 loadSpaceHead();
