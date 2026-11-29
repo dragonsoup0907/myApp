@@ -106,9 +106,6 @@
         <b id="weekRange"></b>
         <button type="button" id="nextWeek">다음 주 ▶</button>
     </div>
-    <div class="toolbar">
-        <label><input type="checkbox" id="includeSubtasks" checked> 하위 작업 포함</label>
-    </div>
     <textarea id="weeklyText" rows="14" cols="70" style="width:100%"></textarea>
     <p><button type="button" id="copyButton">복사</button> <span id="copied" class="muted"></span></p>
 </dialog>
@@ -118,9 +115,6 @@
     <h3 style="margin-top:0">차주 계획 작성
         <button type="button" style="float:right" onclick="document.getElementById('planDialog').close()">×</button>
     </h3>
-    <div class="toolbar">
-        <label><input type="checkbox" id="planIncludeSubtasks" checked> 하위 작업 포함</label>
-    </div>
     <textarea id="planText" rows="14" cols="70" style="width:100%"></textarea>
     <p><button type="button" id="planCopyButton">복사</button> <span id="planCopied" class="muted"></span></p>
 </dialog>

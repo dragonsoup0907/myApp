@@ -213,30 +213,21 @@ const Weekly = {
         this.render();
     },
 
-    // 보고서 글자 만들기 (입력칸에서 고친 뒤 복사할 수 있다)
+    // 보고서 글자 만들기: "1. 제목" 아래에 완료한 하위 작업을 한 줄에 하나씩 "   - 하위 작업"
+    // (입력칸에서 고친 뒤 복사할 수 있다)
     render() {
-        const includeSubtasks = document.getElementById('includeSubtasks').checked;
         const d = this.data;
         const lines = [`${d.weekStart} ~ ${d.weekEnd}`];
-
         if (d.tasks.length === 0) {
             lines.push('이번 주에 완료한 업무가 없습니다.');
-        } else {
-            this.appendItems(lines, d.tasks, includeSubtasks);
         }
-        document.getElementById('weeklyText').value = lines.join('\n');
-    },
-
-    // "1. 제목" 아래에 완료한 하위 작업을 한 줄에 하나씩 "   - 하위 작업"
-    appendItems(lines, items, includeSubtasks) {
-        items.forEach((item, i) => {
+        d.tasks.forEach((item, i) => {
             lines.push(`${i + 1}. ${item.title}`);
-            if (includeSubtasks) {
-                for (const subtask of item.doneSubtasks) {
-                    lines.push(`   - ${subtask}`);
-                }
+            for (const subtask of item.doneSubtasks) {
+                lines.push(`   - ${subtask}`);
             }
         });
+        document.getElementById('weeklyText').value = lines.join('\n');
     },
 
     // 월요일 날짜를 7일 앞뒤로
@@ -250,7 +241,6 @@ const Weekly = {
 
 document.getElementById('prevWeek').addEventListener('click', () => Weekly.move(-7));
 document.getElementById('nextWeek').addEventListener('click', () => Weekly.move(7));
-document.getElementById('includeSubtasks').addEventListener('change', () => Weekly.render());
 document.getElementById('copyButton').addEventListener('click', async () => {
     if (await copyText(document.getElementById('weeklyText'))) {
         const copied = document.getElementById('copied');
@@ -259,7 +249,7 @@ document.getElementById('copyButton').addEventListener('click', async () => {
     }
 });
 
-// 차주 계획 창 (내 업무): 하위 작업 포함, 복사. 주는 항상 다음 주
+// 차주 계획 창 (내 업무): 복사. 주는 항상 다음 주
 const NextWeekPlan = {
     data: null,
 
@@ -277,7 +267,6 @@ const NextWeekPlan = {
 
     // 계획 글자 만들기: "1. 제목" 아래에 남은 하위 작업을 한 줄에 하나씩 "   - 하위 작업"
     render() {
-        const includeSubtasks = document.getElementById('planIncludeSubtasks').checked;
         const d = this.data;
         const lines = [`${d.weekStart} ~ ${d.weekEnd}`];
         if (d.tasks.length === 0) {
@@ -285,17 +274,14 @@ const NextWeekPlan = {
         }
         d.tasks.forEach((item, i) => {
             lines.push(`${i + 1}. ${item.title}`);
-            if (includeSubtasks) {
-                for (const subtask of item.openSubtasks) {
-                    lines.push(`   - ${subtask}`);
-                }
+            for (const subtask of item.openSubtasks) {
+                lines.push(`   - ${subtask}`);
             }
         });
         document.getElementById('planText').value = lines.join('\n');
     }
 };
 
-document.getElementById('planIncludeSubtasks').addEventListener('change', () => NextWeekPlan.render());
 document.getElementById('planCopyButton').addEventListener('click', async () => {
     if (await copyText(document.getElementById('planText'))) {
         const copied = document.getElementById('planCopied');
