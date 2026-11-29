@@ -3,7 +3,6 @@ package com.inzent.taskhistory.service;
 import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.domain.*;
-import com.inzent.taskhistory.dto.response.PersonResponse;
 import com.inzent.taskhistory.dto.response.WeeklyReportResponse;
 import com.inzent.taskhistory.repository.SubtaskRepository;
 import com.inzent.taskhistory.repository.TaskHistoryRepository;
@@ -36,7 +35,7 @@ public class WeeklyReportService {
      */
     @Transactional(readOnly = true)
     public WeeklyReportResponse report(Long spaceId, Member loginMember, LocalDate weekStart) {
-        Space space = spaceAccess.requireMember(spaceId, loginMember);
+        spaceAccess.requireMember(spaceId, loginMember);
 
         // 주 범위: 월요일 00:00 ~ 다음 월요일 00:00. 월요일이 아니거나 미래 주면 안 된다
         LocalDate thisMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -48,8 +47,7 @@ public class WeeklyReportService {
         }
         LocalDateTime from = weekStart.atStartOfDay();
         LocalDateTime to = weekStart.plusDays(7).atStartOfDay();
-        Set<Long> memberIds = spaceAccess.memberIds(spaceId);
-        List<WeeklyReportResponse.Item> items = new ArrayList<>();
+        List<Line> lines = new ArrayList<>();
 
         // 1. 그 주에 완료된 내 담당 업무 (지금도 완료 상태인 것만)
         Map<Long, LocalDateTime> completedAt = new HashMap<>();
@@ -75,9 +73,8 @@ public class WeeklyReportService {
             }
         }
         for (Task task : doneTasks.values()) {
-            items.add(new WeeklyReportResponse.Item(task.getId(), task.getTitle(), completedAt.get(task.getId()),
-                    PersonResponse.of(task.getAssignee(), memberIds), true,
-                    doneSubtaskTitles.getOrDefault(task.getId(), new ArrayList<>())));
+            lines.add(new Line(completedAt.get(task.getId()), new WeeklyReportResponse.Item(task.getTitle(),
+                    doneSubtaskTitles.getOrDefault(task.getId(), new ArrayList<>()))));
         }
 
         // 2. 남의 업무 안에서 그 주에 완료한 내 하위 작업: 업무별로 묶는다
@@ -99,13 +96,19 @@ public class WeeklyReportService {
                     last = subtask.getDoneAt();
                 }
             }
-            items.add(new WeeklyReportResponse.Item(task.getId(), task.getTitle(), last,
-                    PersonResponse.of(task.getAssignee(), memberIds), false, titles));
+            lines.add(new Line(last, new WeeklyReportResponse.Item(task.getTitle(), titles)));
         }
 
-        // 완료 시각 오래된 순
-        items.sort(Comparator.comparing(WeeklyReportResponse.Item::completedAt));
-        return new WeeklyReportResponse(space.getName(), weekStart, weekStart.plusDays(6),
-                loginMember.getName(), items);
+        // 완료 시각 오래된 순 (먼저 끝낸 일이 위)
+        lines.sort(Comparator.comparing(Line::completedAt));
+        List<WeeklyReportResponse.Item> items = new ArrayList<>();
+        for (Line line : lines) {
+            items.add(line.item());
+        }
+        return new WeeklyReportResponse(weekStart, weekStart.plusDays(6), items);
+    }
+
+    // 정렬용: 보고서 한 줄과 그 줄의 완료 시각 (시각은 응답에 보내지 않는다)
+    private record Line(LocalDateTime completedAt, WeeklyReportResponse.Item item) {
     }
 }

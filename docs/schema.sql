@@ -103,7 +103,7 @@ CREATE TABLE `task_histories` (
   `task_id` bigint NOT NULL COMMENT '업무 번호',
   `actor_id` bigint NOT NULL COMMENT '변경자',
   `action` enum('CREATE','UPDATE') NOT NULL COMMENT '동작 (등록/수정)',
-  `field` enum('TITLE','CONTENT','IMPORTANCE','DUE_DATE','PROGRESS','STATUS',
+  `field` enum('TITLE','CONTENT','IMPORTANCE','DUE_DATE','STATUS',
                'EPIC','ASSIGNEE','SUBTASK_ADD','SUBTASK_DONE','SUBTASK_UNDONE','SUBTASK_DELETE','SUBTASK_ASSIGNEE')
            DEFAULT NULL COMMENT '변경 항목 (UPDATE일 때만)',
   `before_value` text COMMENT '이전 값',

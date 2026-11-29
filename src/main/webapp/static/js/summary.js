@@ -100,7 +100,7 @@ const Summary = {
         const titles = weekly.myDoneTitles;
         const shown = titles.slice(0, 5).map(t => '· ' + esc(t)).join('<br>');
         const more = titles.length > 5 ? `<br><span class="muted">외 ${titles.length - 5}건</span>` : '';
-        return `<p><b>${shortDate(weekly.weekStart)} ~ ${shortDate(weekly.weekEnd)}</b> · 완료 ${weekly.myDoneCount}건</p>
+        return `<p><b>${shortDate(weekly.weekStart)} ~ ${shortDate(weekly.weekEnd)}</b> · 완료 ${titles.length}건</p>
             <p>${titles.length === 0 ? '<span class="muted">이번 주에 완료한 업무가 없습니다.</span>' : shown + more}</p>
             <button type="button" id="openWeekly">주간보고 작성</button>`;
     },

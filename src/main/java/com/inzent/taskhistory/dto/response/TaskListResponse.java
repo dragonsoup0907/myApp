@@ -11,7 +11,7 @@ import java.util.Collection;
 
 public record TaskListResponse(
         Long id, String title, Integer progress, TaskStatus status, Importance importance,
-        String epicName, PersonResponse assignee, String writerName,
+        String epicName, PersonResponse assignee,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime updatedAt,
         String dDay, long subtaskDone, long subtaskTotal
 ) {
@@ -20,6 +20,6 @@ public record TaskListResponse(
                                       long subtaskDone, long subtaskTotal) {
         return new TaskListResponse(task.getId(), task.getTitle(), task.getProgress(), task.getStatus(),
                 task.getImportance(), task.getEpic().getName(), PersonResponse.of(task.getAssignee(), memberIds),
-                task.getWriter().getName(), task.getUpdatedAt(), task.dDay(today), subtaskDone, subtaskTotal);
+                task.getUpdatedAt(), task.dDay(today), subtaskDone, subtaskTotal);
     }
 }

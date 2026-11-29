@@ -43,7 +43,7 @@ const LABELS = {
     status: { WAITING: '대기중', IN_PROGRESS: '진행중', DONE: '완료' },
     importance: { HIGH: '상', MEDIUM: '중', LOW: '하' },
     field: {
-        TITLE: '제목', CONTENT: '업무 내용', IMPORTANCE: '중요도', DUE_DATE: '마감일', PROGRESS: '진행도', STATUS: '진행상태',
+        TITLE: '제목', CONTENT: '업무 내용', IMPORTANCE: '중요도', DUE_DATE: '마감일', STATUS: '진행상태',
         EPIC: '에픽', ASSIGNEE: '담당자',
         SUBTASK_ADD: '하위 작업 추가', SUBTASK_DONE: '하위 작업 완료', SUBTASK_UNDONE: '하위 작업 완료 해제',
         SUBTASK_DELETE: '하위 작업 삭제', SUBTASK_ASSIGNEE: '하위 작업 담당자'
@@ -94,11 +94,10 @@ function progressText(progress, subtaskDone, subtaskTotal) {
     return progress + '%';
 }
 
-// 코드 값을 화면용 글자로 (DONE → 완료, 80 → 80%)
+// 코드 값을 화면용 글자로 (DONE → 완료, HIGH → 상)
 function valueText(field, value) {
     if (field === 'STATUS') return label('status', value);
     if (field === 'IMPORTANCE') return label('importance', value);
-    if (field === 'PROGRESS') return value === null ? '-' : value + '%';
     return value;
 }
 
@@ -375,7 +374,6 @@ function epicPicker(input, spaceId, initial, onSelect) {
 
     showSelected();
     return {
-        get value() { return selected; },
-        set(epic) { selected = epic; showSelected(); }
+        get value() { return selected; }
     };
 }

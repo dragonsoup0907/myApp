@@ -22,8 +22,6 @@ public interface EpicRepository extends JpaRepository<Epic, Long> {
 
     boolean existsBySpaceIdAndName(Long spaceId, String name);
 
-    Optional<Epic> findBySpaceIdAndName(Long spaceId, String name);
-
     // 수정·삭제: 스페이스를 함께 가져옴 (권한 확인용)
     @Query("select e from Epic e join fetch e.space where e.id = :id")
     Optional<Epic> findWithSpaceById(@Param("id") Long id);

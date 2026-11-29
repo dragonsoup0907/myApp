@@ -80,8 +80,8 @@ public class BoardService {
 
         List<BoardResponse.Column> columns = new ArrayList<>();
         for (TaskStatus status : TaskStatus.values()) {
-            columns.add(new BoardResponse.Column(status, cards.get(status).size(), cards.get(status)));
+            columns.add(new BoardResponse.Column(status, cards.get(status)));
         }
-        return new BoardResponse(spaceId, columns);
+        return new BoardResponse(columns);
     }
 }

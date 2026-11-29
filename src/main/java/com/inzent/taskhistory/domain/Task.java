@@ -91,7 +91,6 @@ public class Task {
         this.importance = importance;
         this.dueDate = dueDate;
         this.status = TaskStatus.WAITING;
-        this.progress = null;
     }
 
     /**
@@ -171,14 +170,11 @@ public class Task {
         return changes;
     }
 
-    // 상태를 정하고, 그 상태와 하위 작업 건수로 진행도를 계산한다. 바뀐 것은 changes에 넣는다
+    // 상태를 정하고, 그 상태와 하위 작업 건수로 진행도를 다시 계산한다
+    // 진행도는 자동 계산 값이라 바뀐 항목(히스토리)에는 넣지 않고, 상태 변경만 changes에 넣는다
     private void changeStatusAndProgress(TaskStatus newStatus, int subtaskTotal, int subtaskDone,
                                          List<FieldChange> changes) {
-        Integer newProgress = progressOf(newStatus, subtaskTotal, subtaskDone);
-        if (!same(newProgress, this.progress)) {
-            changes.add(new FieldChange(HistoryField.PROGRESS, text(this.progress), text(newProgress)));
-            this.progress = newProgress;
-        }
+        this.progress = progressOf(newStatus, subtaskTotal, subtaskDone);
         if (newStatus != this.status) {
             changes.add(new FieldChange(HistoryField.STATUS, this.status.name(), newStatus.name()));
             this.status = newStatus;
@@ -194,17 +190,6 @@ public class Task {
             return (int) Math.round(subtaskDone * 100.0 / subtaskTotal);
         }
         return null;
-    }
-
-    private static boolean same(Integer a, Integer b) {
-        if (a == null) {
-            return b == null;
-        }
-        return a.equals(b);
-    }
-
-    private static String text(Integer value) {
-        return value == null ? null : String.valueOf(value);
     }
 
     // D-day

@@ -66,9 +66,9 @@ public class SummaryService {
         for (WeeklyReportResponse.Item item : weekly.tasks()) {
             titles.add(item.title());
         }
-        return new SummaryResponse(spaceId, DAYS, recent, statusCounts, workload(spaceId),
+        return new SummaryResponse(recent, statusCounts, workload(spaceId),
                 activities(spaceId, null, null, null),
-                new SummaryResponse.Weekly(weekly.weekStart(), weekly.weekEnd(), titles.size(), titles));
+                new SummaryResponse.Weekly(weekly.weekStart(), weekly.weekEnd(), titles));
     }
 
     // 최근 활동 더 불러오기
@@ -99,7 +99,7 @@ public class SummaryService {
         List<SummaryResponse.WorkloadItem> result = new ArrayList<>();
         for (IdCount row : rows) {
             int percent = (int) Math.round(row.count() * 100.0 / total);
-            result.add(new SummaryResponse.WorkloadItem(row.id(), names.get(row.id()),
+            result.add(new SummaryResponse.WorkloadItem(names.get(row.id()),
                     !current.contains(row.id()), row.count(), percent));
         }
         result.sort(Comparator.comparingLong(SummaryResponse.WorkloadItem::count).reversed()

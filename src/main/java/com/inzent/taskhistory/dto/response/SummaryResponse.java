@@ -7,7 +7,6 @@ import java.util.List;
 
 // 요약 화면 한 번에 그릴 데이터
 public record SummaryResponse(
-        Long spaceId, int days,
         Recent recent,
         List<StatusItem> statusCounts,
         List<WorkloadItem> workload,
@@ -23,10 +22,10 @@ public record SummaryResponse(
     }
 
     // 담당자별 미완료 업무
-    public record WorkloadItem(Long memberId, String name, boolean left, long count, int percent) {
+    public record WorkloadItem(String name, boolean left, long count, int percent) {
     }
 
     // 주간보고 카드 (이번 주, 내 업무)
-    public record Weekly(LocalDate weekStart, LocalDate weekEnd, int myDoneCount, List<String> myDoneTitles) {
+    public record Weekly(LocalDate weekStart, LocalDate weekEnd, List<String> myDoneTitles) {
     }
 }

@@ -19,8 +19,7 @@ public record SubtaskDetailResponse(
     // 상위 업무 요약
     public record ParentTask(
             Long id, String title, TaskStatus status, Integer progress,
-            TaskDetailResponse.Ref space, TaskDetailResponse.Ref epic, PersonResponse assignee,
-            int version
+            TaskDetailResponse.Ref space, TaskDetailResponse.Ref epic, PersonResponse assignee
     ) {
     }
 
@@ -28,7 +27,7 @@ public record SubtaskDetailResponse(
         ParentTask parent = new ParentTask(task.getId(), task.getTitle(), task.getStatus(), task.getProgress(),
                 new TaskDetailResponse.Ref(task.getSpace().getId(), task.getSpace().getName()),
                 new TaskDetailResponse.Ref(task.getEpic().getId(), task.getEpic().getName()),
-                PersonResponse.of(task.getAssignee(), memberIds), task.getVersion());
+                PersonResponse.of(task.getAssignee(), memberIds));
         return new SubtaskDetailResponse(subtask.getId(), subtask.getTitle(), subtask.getContent(), subtask.isDone(),
                 PersonResponse.of(subtask.getAssignee(), memberIds), subtask.getCreatedAt(), subtask.getDoneAt(), parent);
     }

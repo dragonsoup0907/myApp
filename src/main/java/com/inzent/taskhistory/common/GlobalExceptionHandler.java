@@ -1,6 +1,5 @@
 package com.inzent.taskhistory.common;
 
-import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +32,7 @@ public class GlobalExceptionHandler {
     }
 
     // 다른 사람이 같은 업무를 먼저 바꾼 경우 (JPA 버전 확인 실패)
-    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public Object handleConflict(HttpServletRequest request) {
         return respond(request, ErrorCode.TASK_CONFLICT, null);
     }
