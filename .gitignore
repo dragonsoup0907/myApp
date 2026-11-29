@@ -47,3 +47,6 @@ jdbc-*.properties
 ### POSTman ###
 resources.yaml
 workspace.globals.yaml
+
+.idea/misc.xml
+catalina.base_IS_UNDEFINED/
