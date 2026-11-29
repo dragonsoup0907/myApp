@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 // 입력값 검증 실패(400)일 때만 응답에 검증 실패한 입력필드와 실패이유 포함한다
-@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonInclude(JsonInclude.Include.NON_NULL) // 값이 null인 경우 JSON에 넣지 않기
 public record ErrorResponse(String code, String message, List<FieldError> errors) {
 
     // 각 필드마다 실패이유 저장
