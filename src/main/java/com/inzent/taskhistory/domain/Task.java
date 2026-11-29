@@ -175,22 +175,18 @@ public class Task {
     // 진행도는 자동 계산 값이라 바뀐 항목(히스토리)에는 넣지 않고, 상태 변경만 changes에 넣는다
     private void changeStatusAndProgress(TaskStatus newStatus, int subtaskTotal, int subtaskDone,
                                          List<FieldChange> changes) {
-        this.progress = progressOf(newStatus, subtaskTotal, subtaskDone);
+        // 진행도: 완료면 100, 하위 작업이 있으면 완료 비율, 없으면 없음
+        if (newStatus == TaskStatus.DONE) {
+            this.progress = 100;
+        } else if (subtaskTotal > 0) {
+            this.progress = (int) Math.round(subtaskDone * 100.0 / subtaskTotal);
+        } else {
+            this.progress = null;
+        }
         if (newStatus != this.status) {
             changes.add(new FieldChange(HistoryField.STATUS, this.status.name(), newStatus.name()));
             this.status = newStatus;
         }
-    }
-
-    // 진행도: 완료면 100, 하위 작업이 있으면 완료 비율, 없으면 없음
-    private static Integer progressOf(TaskStatus status, int subtaskTotal, int subtaskDone) {
-        if (status == TaskStatus.DONE) {
-            return 100;
-        }
-        if (subtaskTotal > 0) {
-            return (int) Math.round(subtaskDone * 100.0 / subtaskTotal);
-        }
-        return null;
     }
 
     // D-day

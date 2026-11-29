@@ -76,9 +76,23 @@ public class SummaryService {
             planTitles.add(item.title());
         }
 
-        // 5. 팀 업무량(담당자별 미완료 업무 비율)
+        // 5. 팀 업무량: 담당자별 미완료 업무 건수와 비율 (순서는 쿼리에서 많은 순, 같으면 이름순)
+        List<AssigneeCount> rows = taskRepository.countOpenByAssignee(spaceId);
+        // 비율을 구하려고 전체 미완료 업무 수를 더한다 (업무가 없으면 아래 반복이 돌지 않아 0으로 나누지 않는다)
+        long total = 0;
+        for (AssigneeCount row : rows) {
+            total += row.count();
+        }
+        // 나간 담당자는 "(나감)" 표시
+        Set<Long> current = spaceAccess.memberIds(spaceId);
+        List<SummaryResponse.WorkloadItem> workload = new ArrayList<>();
+        for (AssigneeCount row : rows) {
+            int percent = (int) Math.round(row.count() * 100.0 / total);
+            workload.add(new SummaryResponse.WorkloadItem(row.name(), !current.contains(row.id()), row.count(), percent));
+        }
+
         // 6. 최근 활동
-        return new SummaryResponse(recent, statusCounts, workload(spaceId),
+        return new SummaryResponse(recent, statusCounts, workload,
                 activities(spaceId, null),
                 new SummaryResponse.Weekly(weekly.weekStart(), weekly.weekEnd(), titles),
                 new SummaryResponse.NextWeek(plan.weekStart(), plan.weekEnd(), planTitles));
@@ -89,26 +103,6 @@ public class SummaryService {
     public List<ActivityResponse> moreActivities(Long spaceId, Member loginMember, Long beforeId) {
         spaceAccess.requireMember(spaceId, loginMember); // 스페이스 멤버인지 확인
         return activities(spaceId, beforeId);  // 다음 20개 이력 조회
-    }
-
-    // 팀 업무량: 담당자별 미완료 업무 건수와 비율 (순서는 쿼리에서 많은 순, 같으면 이름순)
-    private List<SummaryResponse.WorkloadItem> workload(Long spaceId) {
-        List<AssigneeCount> rows = taskRepository.countOpenByAssignee(spaceId);
-
-        // 비율을 구하려고 전체 미완료 업무 수를 더한다 (업무가 없으면 아래 반복이 돌지 않아 0으로 나누지 않는다)
-        long total = 0;
-        for (AssigneeCount row : rows) {
-            total += row.count();
-        }
-
-        // 나간 담당자는 "(나감)" 표시
-        Set<Long> current = spaceAccess.memberIds(spaceId);
-        List<SummaryResponse.WorkloadItem> result = new ArrayList<>();
-        for (AssigneeCount row : rows) {
-            int percent = (int) Math.round(row.count() * 100.0 / total);
-            result.add(new SummaryResponse.WorkloadItem(row.name(), !current.contains(row.id()), row.count(), percent));
-        }
-        return result;
     }
 
     // 최근 활동: beforeId가 있으면 그보다 오래된 것 20개 더 불러오기

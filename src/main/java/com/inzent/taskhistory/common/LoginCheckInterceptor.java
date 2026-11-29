@@ -23,8 +23,15 @@ public class LoginCheckInterceptor implements HandlerInterceptor { // 컨트롤�
     // 컨트롤러 실행 전
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
-        // 로그인한 회원정보 조회
-        Member member = findLoginMember(request);
+        // 로그인한 회원정보 조회: 세션에는 id만 두고 매번 사용자 정보는 DB에서 조회
+        Member member = null;
+        HttpSession session = request.getSession(false); // 세션이 없으면 NULL
+        if (session != null) {
+            Long memberId = (Long) session.getAttribute(LOGIN_MEMBER_ID);
+            if (memberId != null) {
+                member = memberRepository.findById(memberId).orElse(null);
+            }
+        }
         
         // 로그인 안한 경우
         if (member == null) {
@@ -40,25 +47,5 @@ public class LoginCheckInterceptor implements HandlerInterceptor { // 컨트롤�
         // 회원정보 넘겨주기
         request.setAttribute(LOGIN_MEMBER, member);
         return true;
-    }
-
-    // 로그인한 회원 조회
-    private Member findLoginMember(HttpServletRequest request) {
-        // 세션 확인
-        HttpSession session = request.getSession(false); // 세션이 없으면 NULL
-
-        // 세션 없는 경우
-        if (session == null) {
-            return null;
-        }
-
-        // 세션에서 memberId 없는 경우
-        Long memberId = (Long) session.getAttribute(LOGIN_MEMBER_ID);
-        if (memberId == null) {
-            return null;
-        }
-        
-        // 세션에는 id만 두고 매번 사용자 정보는 DB에서 조회
-        return memberRepository.findById(memberId).orElse(null);
     }
 }
