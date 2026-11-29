@@ -11,7 +11,6 @@ import com.inzent.taskhistory.dto.response.SpaceMemberResponse;
 import com.inzent.taskhistory.dto.response.SpaceResponse;
 import com.inzent.taskhistory.repository.*;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SpaceService {
@@ -85,12 +83,12 @@ public class SpaceService {
 
     /**
      * 스페이스 영구 삭제 (주인). 스페이스에 속한 모든 것을 지운다
+     * 따로 기록은 남기지 않는다: 주인만 지울 수 있고 화면에서 이름을 입력해야 지워지며, 지우면 기록을 볼 멤버도 없어진다
      * FK 때문에 삭제 기록 → 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순서로 지운다
      */
     @Transactional
     public void delete(Long spaceId, Member loginMember) {
         Space space = spaceAccess.requireOwner(spaceId, loginMember);
-        String name = space.getName();
 
         deletionLogRepository.deleteBySpaceId(spaceId);
         subtaskRepository.deleteBySpaceId(spaceId);
@@ -99,9 +97,6 @@ public class SpaceService {
         epicRepository.deleteBySpaceId(spaceId);
         spaceMemberRepository.deleteBySpaceId(spaceId);
         spaceRepository.delete(space);
-
-        // 스페이스가 없어지므로 DB 기록 대신 서버 로그에만 남긴다
-        log.info("스페이스 삭제: spaceId={}, name={}, memberId={}", spaceId, name, loginMember.getId());
     }
 
     // 멤버 목록

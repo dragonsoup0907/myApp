@@ -12,7 +12,6 @@ import com.inzent.taskhistory.dto.response.TaskDetailResponse;
 import com.inzent.taskhistory.dto.response.TaskListResponse;
 import com.inzent.taskhistory.repository.*;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.*;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TaskService {
@@ -133,9 +131,6 @@ public class TaskService {
         subtaskRepository.deleteByTaskId(taskId);
         taskHistoryRepository.deleteByTaskId(taskId);
         taskRepository.delete(task);
-
-        log.info("업무 삭제: taskId={}, spaceId={}, title={}, memberId={}",
-                taskId, task.getSpace().getId(), task.getTitle(), actor.getId());
     }
 
     // 업무 목록 (스페이스 안)
