@@ -37,7 +37,7 @@ public class SummaryService {
     // 요약 화면: 카드마다 만든 데이터를 모아서 한 번에 돌려준다 (카드 계산은 아래 카드별 메서드)
     @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public SummaryResponse summary(Long spaceId, Member loginMember) {
-        // 스페이스 멤버만 볼 수 있다 (아래 카드 메서드들은 다시 확인하지 않는다)
+        // 스페이스 멤버만 볼 수 있다
         spaceAccess.requireMember(spaceId, loginMember);
 
         return new SummaryResponse(
@@ -45,8 +45,8 @@ public class SummaryService {
                 statusCard(spaceId),                          // 2. 상태 개요
                 activities(spaceId, null),                    // 3. 최근 활동 (처음 20건)
                 workloadCard(spaceId),                        // 4. 팀 업무량
-                weeklyCard(spaceId, loginMember.getId()),     // 5. 주간보고
-                nextWeekCard(spaceId, loginMember.getId()));  // 6. 차주 계획
+                weeklyCard(spaceId, loginMember),             // 5. 주간보고
+                nextWeekCard(spaceId, loginMember));          // 6. 차주 계획
     }
 
     // 1. 맨 위 카드 4개: 지난 7일 동안 만든 업무 수, 수정된 업무 수, 완료된 업무 수, 앞으로 7일 안에 마감인 업무 수
@@ -110,9 +110,9 @@ public class SummaryService {
         return result;
     }
 
-    // 5. 주간보고 카드: 이번 주 내 주간보고의 업무 제목만 (전체는 [주간보고 작성]을 누르면 report로 따로 부른다)
-    private SummaryResponse.Weekly weeklyCard(Long spaceId, Long memberId) {
-        WeeklyReportResponse report = buildReport(spaceId, memberId, null);
+    // 5. 주간보고 카드: 이번 주 내 주간보고의 업무 제목만 (전체 보고서는 [주간보고 작성]을 누르면 창에서 따로 부른다)
+    private SummaryResponse.Weekly weeklyCard(Long spaceId, Member loginMember) {
+        WeeklyReportResponse report = report(spaceId, loginMember, null);
         List<String> titles = new ArrayList<>();
         for (WeeklyReportResponse.Item item : report.tasks()) {
             titles.add(item.title());
@@ -120,21 +120,18 @@ public class SummaryService {
         return new SummaryResponse.Weekly(report.weekStart(), report.weekEnd(), titles);
     }
 
-    // 5. 내 주간보고 데이터 (주간보고 창). weekStart는 보고할 주의 월요일, 없으면 이번 주
-    @Transactional(readOnly = true)
-    public WeeklyReportResponse report(Long spaceId, Member loginMember, LocalDate weekStart) {
-        spaceAccess.requireMember(spaceId, loginMember);
-        return buildReport(spaceId, loginMember.getId(), weekStart);
-    }
-
     /**
-     * 주간보고 만들기 (요약 카드와 주간보고 창이 같이 쓴다. 멤버 확인은 부르는 쪽에서 한다)
+     * 5. 내 주간보고 (주간보고 창, 요약의 주간보고 카드). weekStart는 보고할 주의 월요일, 없으면 이번 주
      * 보고서에 넣는 것
      * 1) 그 주에 완료한 내 업무 + 그 업무의 완료한 하위 작업
      * 2) 아직 완료 안 된 내 업무 + 그 주에 완료된 하위 작업 (누가 했든)
      * 3) 남의 업무 + 그 안에서 그 주에 내가 완료한 하위 작업
      */
-    private WeeklyReportResponse buildReport(Long spaceId, Long memberId, LocalDate weekStart) {
+    @Transactional(readOnly = true)
+    public WeeklyReportResponse report(Long spaceId, Member loginMember, LocalDate weekStart) {
+        spaceAccess.requireMember(spaceId, loginMember);
+        Long memberId = loginMember.getId();
+
         // 보고할 주: 월요일 0시 ~ 다음 월요일 0시 전. 월요일이 아니거나 아직 오지 않은 주는 안 된다
         LocalDate thisMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         if (weekStart == null) {
@@ -186,9 +183,9 @@ public class SummaryService {
         return new WeeklyReportResponse(weekStart, weekStart.plusDays(6), items);
     }
 
-    // 6. 차주 계획 카드: 다음 주 내 계획의 업무 제목만 (전체는 [차주 계획 작성]을 누르면 nextWeekPlan으로 따로 부른다)
-    private SummaryResponse.NextWeek nextWeekCard(Long spaceId, Long memberId) {
-        NextWeekPlanResponse plan = buildNextWeekPlan(spaceId, memberId);
+    // 6. 차주 계획 카드: 다음 주 내 계획의 업무 제목만 (전체 계획은 [차주 계획 작성]을 누르면 창에서 따로 부른다)
+    private SummaryResponse.NextWeek nextWeekCard(Long spaceId, Member loginMember) {
+        NextWeekPlanResponse plan = nextWeekPlan(spaceId, loginMember);
         List<String> titles = new ArrayList<>();
         for (NextWeekPlanResponse.Item item : plan.tasks()) {
             titles.add(item.title());
@@ -196,20 +193,17 @@ public class SummaryService {
         return new SummaryResponse.NextWeek(plan.weekStart(), plan.weekEnd(), titles);
     }
 
-    // 6. 내 차주 계획 데이터 (차주 계획 창)
-    @Transactional(readOnly = true)
-    public NextWeekPlanResponse nextWeekPlan(Long spaceId, Member loginMember) {
-        spaceAccess.requireMember(spaceId, loginMember);
-        return buildNextWeekPlan(spaceId, loginMember.getId());
-    }
-
     /**
-     * 차주 계획 만들기 (요약 카드와 차주 계획 창이 같이 쓴다. 멤버 확인은 부르는 쪽에서 한다)
+     * 6. 내 차주 계획 (차주 계획 창, 요약의 차주 계획 카드)
      * 다음 주(다음 월요일 ~ 그 주 일요일)가 마감인, 아직 완료 안 된 업무를 모은다
      * 1) 내 업무 + 그 업무의 남은 하위 작업 (누가 맡았든)
      * 2) 남의 업무 + 그 안에서 내가 맡은 남은 하위 작업
      */
-    private NextWeekPlanResponse buildNextWeekPlan(Long spaceId, Long memberId) {
+    @Transactional(readOnly = true)
+    public NextWeekPlanResponse nextWeekPlan(Long spaceId, Member loginMember) {
+        spaceAccess.requireMember(spaceId, loginMember);
+        Long memberId = loginMember.getId();
+
         LocalDate weekStart = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
         LocalDate weekEnd = weekStart.plusDays(6);
 
