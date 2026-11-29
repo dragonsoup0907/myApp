@@ -41,10 +41,11 @@ public class BoardService {
         List<Task> tasks = taskRepository.findForBoard(spaceId, LocalDateTime.now().minusDays(DONE_DAYS),
                 condition.importance(), condition.epicId(), title, mineId);
 
-        // 칸 안 정렬: 중요도(상→하), 마감일(빠른 순), 수정일(최신 순)
+        // 칸 안 정렬: 마감일(빠른 순), 중요도(상→하), 수정일(최신 순)
         // DB에서 중요도를 문자열로 정렬하면 HIGH, LOW, MEDIUM 순이 돼서 enum 순서로 자바에서 정렬한다
-        tasks.sort(Comparator.comparing(Task::getImportance)
-                .thenComparing(Task::getDueDate)
+        tasks.sort(
+                Comparator.comparing(Task::getDueDate)
+                .thenComparing(Task::getImportance)
                 .thenComparing(Task::getUpdatedAt, Comparator.reverseOrder()));
 
         // 하위 작업 건수, 현재 멤버를 한 번에 조회

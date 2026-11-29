@@ -29,6 +29,7 @@ public class EpicService {
     // 에픽 목록: 이름 검색, 이름순, 업무 수
     @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public List<EpicResponse> list(Long spaceId, Member loginMember, String keyword) {
+        // 멤버인지 확인
         spaceAccess.requireMember(spaceId, loginMember);
 
         // 검색어가 비어 있으면 전체

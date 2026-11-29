@@ -20,7 +20,7 @@ public class AuthService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // 로그인. 성공하면 회원 번호를 돌려준다 (컨트롤러가 세션에 넣는다)
+    // 로그인
     @Transactional(noRollbackFor = BusinessException.class) // 로그인 실패해도 실패 횟수와 잠금 시각은 저장해야 하므로 BusinessException은 롤백하지 않음
     public Long login(LoginRequest request) {
         // 이메일로 회원 찾기 (대소문자 무시)
