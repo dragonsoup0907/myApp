@@ -6,7 +6,6 @@ import com.inzent.taskhistory.dto.response.ActivityResponse;
 import com.inzent.taskhistory.dto.response.SummaryResponse;
 import com.inzent.taskhistory.dto.response.WeeklyReportResponse;
 import com.inzent.taskhistory.service.SummaryService;
-import com.inzent.taskhistory.service.WeeklyReportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
@@ -20,7 +19,6 @@ import java.util.List;
 public class SummaryApiController {
 
     private final SummaryService summaryService;
-    private final WeeklyReportService weeklyReportService;
 
     // 요약 (멤버)
     @GetMapping("/summary") // 200 OK
@@ -42,6 +40,6 @@ public class SummaryApiController {
     public WeeklyReportResponse weeklyReport(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                              @PathVariable Long spaceId,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
-        return weeklyReportService.report(spaceId, loginMember, weekStart);
+        return summaryService.report(spaceId, loginMember, weekStart);
     }
 }
