@@ -131,9 +131,8 @@ const Summary = {
         if (this.loadingMore || this.noMore || this.activities.length === 0) return;
         this.loadingMore = true;
         const last = this.activities[this.activities.length - 1];
-        const params = new URLSearchParams({ before: last.createdAt, beforeType: last.type, beforeId: last.id });
         try {
-            const more = await api('GET', `/spaces/${SPACE_ID}/summary/activities?` + params);
+            const more = await api('GET', `/spaces/${SPACE_ID}/summary/activities?beforeId=${last.id}`);
             this.activities = this.activities.concat(more);
             this.noMore = more.length < 20;
             this.renderActivities();
@@ -147,10 +146,6 @@ const Summary = {
 
 // 최근 활동 한 줄 문장
 function activityText(a) {
-    if (a.type === 'DELETION') {
-        const target = label('target', a.targetType);
-        return `<b>${esc(a.actorName)}</b>님이 [${esc(a.title)}] ${target}${eulReul(target)} 삭제했습니다`;
-    }
     const task = `[<a href="${CTX}/tasks/${a.taskId}">${esc(a.taskTitle)}</a>]`;
     const badge = `<span class="badge ${a.taskStatus}">${label('status', a.taskStatus)}</span>`;
     let text;

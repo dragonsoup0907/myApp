@@ -1,6 +1,5 @@
 package com.inzent.taskhistory.service;
 
-import com.inzent.taskhistory.domain.DeletionLog;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.domain.TaskHistory;
 import com.inzent.taskhistory.domain.TaskStatus;
@@ -25,13 +24,10 @@ public class SummaryService {
     private static final int DAYS = 7;
     // 최근 활동 한 번에 보여 줄 개수
     private static final int ACTIVITY_SIZE = 20;
-    // 같은 시각에 여러 건이 있어도 빠지지 않게 넉넉히 읽은 뒤 자른다
-    private static final int ACTIVITY_FETCH = ACTIVITY_SIZE * 2;
 
     private final SpaceAccess spaceAccess;
     private final TaskRepository taskRepository;
     private final TaskHistoryRepository taskHistoryRepository;
-    private final DeletionLogRepository deletionLogRepository;
     private final MemberRepository memberRepository;
     private final WeeklyReportService weeklyReportService;
 
@@ -67,16 +63,15 @@ public class SummaryService {
             titles.add(item.title());
         }
         return new SummaryResponse(recent, statusCounts, workload(spaceId),
-                activities(spaceId, null, null, null),
+                activities(spaceId, null),
                 new SummaryResponse.Weekly(weekly.weekStart(), weekly.weekEnd(), titles));
     }
 
     // 최근 활동 더 불러오기
     @Transactional(readOnly = true)
-    public List<ActivityResponse> moreActivities(Long spaceId, Member loginMember,
-                                                 LocalDateTime before, String beforeType, Long beforeId) {
+    public List<ActivityResponse> moreActivities(Long spaceId, Member loginMember, Long beforeId) {
         spaceAccess.requireMember(spaceId, loginMember);
-        return activities(spaceId, before, beforeType, beforeId);
+        return activities(spaceId, beforeId);
     }
 
     // 담당자별 미완료 업무 건수와 비율, 많은 순
@@ -107,55 +102,12 @@ public class SummaryService {
         return result;
     }
 
-    /**
-     * 최근 활동: 히스토리와 삭제 기록을 시간 내림차순으로 합쳐 20건
-     * before·beforeType·beforeId가 있으면 그 항목보다 오래된 것만 (더 불러오기)
-     */
-    private List<ActivityResponse> activities(Long spaceId, LocalDateTime before, String beforeType, Long beforeId) {
-        // 처음이면 지금까지 전부 (방금 같은 초에 저장된 것도 빠지지 않게 1초 뒤까지)
-        LocalDateTime until = before == null ? LocalDateTime.now().plusSeconds(1) : before;
-        PageRequest limit = PageRequest.of(0, ACTIVITY_FETCH);
-
-        List<ActivityResponse> merged = new ArrayList<>();
-        for (TaskHistory history : taskHistoryRepository.findRecent(spaceId, until, limit)) {
-            merged.add(ActivityResponse.from(history));
-        }
-        for (DeletionLog deletion : deletionLogRepository.findRecent(spaceId, until, limit)) {
-            merged.add(ActivityResponse.from(deletion));
-        }
-
-        // 정렬 기준: 시각 → 종류(히스토리가 앞) → id, 모두 내림차순
-        Comparator<ActivityResponse> newestFirst = Comparator.comparing(ActivityResponse::createdAt)
-                .thenComparing(a -> "HISTORY".equals(a.type()) ? 1 : 0)
-                .thenComparing(ActivityResponse::id)
-                .reversed();
-        merged.sort(newestFirst);
-
-        // 더 불러오기면 마지막으로 보여 준 항목보다 오래된 것만 남긴다
+    // 최근 활동: 히스토리 최신순 20건. beforeId가 있으면 그보다 오래된 것 (더 불러오기)
+    private List<ActivityResponse> activities(Long spaceId, Long beforeId) {
         List<ActivityResponse> result = new ArrayList<>();
-        for (ActivityResponse activity : merged) {
-            if (before != null && !isOlder(activity, before, beforeType, beforeId)) {
-                continue;
-            }
-            result.add(activity);
-            if (result.size() == ACTIVITY_SIZE) {
-                break;
-            }
+        for (TaskHistory history : taskHistoryRepository.findRecent(spaceId, beforeId, PageRequest.of(0, ACTIVITY_SIZE))) {
+            result.add(ActivityResponse.from(history));
         }
         return result;
-    }
-
-    // activity가 기준 항목(before, type, id)보다 오래되었는지
-    private boolean isOlder(ActivityResponse activity, LocalDateTime before, String beforeType, Long beforeId) {
-        int byTime = activity.createdAt().compareTo(before);
-        if (byTime != 0) {
-            return byTime < 0;
-        }
-        int typeRank = "HISTORY".equals(activity.type()) ? 1 : 0;
-        int beforeRank = "HISTORY".equals(beforeType) ? 1 : 0;
-        if (typeRank != beforeRank) {
-            return typeRank < beforeRank;
-        }
-        return beforeId != null && activity.id() < beforeId;
     }
 }

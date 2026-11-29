@@ -31,7 +31,6 @@ public class SpaceService {
     private final TaskRepository taskRepository;
     private final SubtaskRepository subtaskRepository;
     private final TaskHistoryRepository taskHistoryRepository;
-    private final DeletionLogRepository deletionLogRepository;
 
     // 내 스페이스 목록
     @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
@@ -83,14 +82,13 @@ public class SpaceService {
 
     /**
      * 스페이스 영구 삭제 (주인). 스페이스에 속한 모든 것을 지운다
-     * 따로 기록은 남기지 않는다: 주인만 지울 수 있고 화면에서 이름을 입력해야 지워지며, 지우면 기록을 볼 멤버도 없어진다
-     * FK 때문에 삭제 기록 → 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순서로 지운다
+     * 실수는 화면에서 막는다: 주인만 지울 수 있고, 스페이스 이름을 똑같이 입력해야 지워진다
+     * FK 때문에 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순서로 지운다
      */
     @Transactional
     public void delete(Long spaceId, Member loginMember) {
         Space space = spaceAccess.requireOwner(spaceId, loginMember);
 
-        deletionLogRepository.deleteBySpaceId(spaceId);
         subtaskRepository.deleteBySpaceId(spaceId);
         taskHistoryRepository.deleteBySpaceId(spaceId);
         taskRepository.deleteBySpaceId(spaceId);

@@ -118,17 +118,3 @@ CREATE TABLE `task_histories` (
   CONSTRAINT `fk_task_histories_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='업무 히스토리';
 
--- 삭제 기록 (업무·에픽을 지운 사람과 시각. 지운 대상과는 FK로 묶지 않는다)
-CREATE TABLE `deletion_logs` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '삭제 기록 번호',
-  `space_id` bigint NOT NULL COMMENT '스페이스',
-  `target_type` enum('TASK','EPIC') NOT NULL COMMENT '지운 대상 종류',
-  `title` varchar(200) NOT NULL COMMENT '지운 업무 제목 또는 에픽 이름',
-  `deleted_by` bigint NOT NULL COMMENT '지운 사람',
-  `deleted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '지운 시각',
-  PRIMARY KEY (`id`),
-  KEY `idx_deletion_logs_space_deleted_at` (`space_id`,`deleted_at`),
-  KEY `fk_deletion_logs_deleted_by` (`deleted_by`),
-  CONSTRAINT `fk_deletion_logs_space` FOREIGN KEY (`space_id`) REFERENCES `spaces` (`id`),
-  CONSTRAINT `fk_deletion_logs_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `members` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='업무·에픽 삭제 기록';

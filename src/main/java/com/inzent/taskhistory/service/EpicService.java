@@ -2,7 +2,6 @@ package com.inzent.taskhistory.service;
 
 import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.ErrorCode;
-import com.inzent.taskhistory.domain.DeletionLog;
 import com.inzent.taskhistory.domain.Epic;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.domain.Space;
@@ -26,8 +25,6 @@ public class EpicService {
     private final SpaceAccess spaceAccess;
     private final EpicRepository epicRepository;
     private final TaskRepository taskRepository;
-    private final MemberRepository memberRepository;
-    private final DeletionLogRepository deletionLogRepository;
 
     // 에픽 목록: 이름 검색, 이름순, 업무 수
     @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
@@ -76,7 +73,7 @@ public class EpicService {
         epic.update(name, request.description());
     }
 
-    // 에픽 삭제: 업무가 하나도 없을 때만, 삭제 기록을 남긴다
+    // 에픽 삭제: 업무가 하나도 없을 때만 (업무가 에픽 없이 남지 않게)
     @Transactional
     public void delete(Long epicId, Member loginMember) {
         Epic epic = findEpic(epicId);
@@ -85,8 +82,6 @@ public class EpicService {
         if (taskRepository.existsByEpicId(epicId)) {
             throw new BusinessException(ErrorCode.EPIC_NOT_EMPTY);
         }
-        Member actor = memberRepository.findById(loginMember.getId()).orElse(null);
-        deletionLogRepository.save(DeletionLog.epic(epic, actor));
         epicRepository.delete(epic);
     }
 

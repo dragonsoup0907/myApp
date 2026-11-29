@@ -48,8 +48,7 @@ const LABELS = {
         SUBTASK_ADD: '하위 작업 추가', SUBTASK_DONE: '하위 작업 완료', SUBTASK_UNDONE: '하위 작업 완료 해제',
         SUBTASK_DELETE: '하위 작업 삭제', SUBTASK_ASSIGNEE: '하위 작업 담당자'
     },
-    action: { CREATE: '등록', UPDATE: '수정' },
-    target: { TASK: '업무', EPIC: '에픽' }
+    action: { CREATE: '등록', UPDATE: '수정' }
 };
 
 function label(group, code) {

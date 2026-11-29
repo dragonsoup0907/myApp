@@ -18,14 +18,13 @@ public interface TaskHistoryRepository extends JpaRepository<TaskHistory, Long> 
 
     long countByTaskId(Long taskId);
 
-    // 최근 활동: before 이전(같은 시각 포함) 것을 최신순으로 (개수는 pageable로 자른다)
+    // 최근 활동: 최신순(id가 클수록 나중). beforeId가 있으면 그보다 오래된 것만 (개수는 pageable로 자른다)
     @Query("""
             select h from TaskHistory h join fetch h.actor join fetch h.task t
-            where t.space.id = :spaceId and h.createdAt <= :before
-            order by h.createdAt desc, h.id desc
+            where t.space.id = :spaceId and (:beforeId is null or h.id < :beforeId)
+            order by h.id desc
             """)
-    List<TaskHistory> findRecent(@Param("spaceId") Long spaceId, @Param("before") LocalDateTime before,
-                                 Pageable pageable);
+    List<TaskHistory> findRecent(@Param("spaceId") Long spaceId, @Param("beforeId") Long beforeId, Pageable pageable);
 
     // since 이후 완료로 바뀐 업무 수 (같은 업무는 한 번만)
     @Query("""

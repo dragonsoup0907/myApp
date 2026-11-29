@@ -12,7 +12,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -30,14 +29,12 @@ public class SummaryApiController {
         return summaryService.summary(spaceId, loginMember);
     }
 
-    // 최근 활동 더 불러오기 (멤버): 마지막으로 받은 항목(시각, 종류, id)보다 오래된 20건
+    // 최근 활동 더 불러오기 (멤버): 마지막으로 받은 히스토리(beforeId)보다 오래된 20건
     @GetMapping("/summary/activities")
     public List<ActivityResponse> activities(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                              @PathVariable Long spaceId,
-                                             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime before,
-                                             @RequestParam String beforeType,
                                              @RequestParam Long beforeId) {
-        return summaryService.moreActivities(spaceId, loginMember, before, beforeType, beforeId);
+        return summaryService.moreActivities(spaceId, loginMember, beforeId);
     }
 
     // 내 주간보고 데이터 (멤버). weekStart는 월요일 날짜, 없으면 이번 주

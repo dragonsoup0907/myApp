@@ -30,7 +30,6 @@ public class TaskService {
     private final SubtaskRepository subtaskRepository;
     private final EpicRepository epicRepository;
     private final MemberRepository memberRepository;
-    private final DeletionLogRepository deletionLogRepository;
 
     // 업무 등록 (하위 작업을 함께 등록할 수 있다)
     @Transactional
@@ -119,15 +118,13 @@ public class TaskService {
         return toDetail(task);
     }
 
-    // 업무 삭제: 상태와 상관없이 영구 삭제, 삭제 기록을 남긴다
+    // 업무 삭제: 상태와 상관없이 영구 삭제 (실수는 화면의 경고창에서 막는다)
     @Transactional
     public void delete(Long taskId, Member loginMember) {
         Task task = findTask(taskId);
         spaceAccess.requireMember(task.getSpace().getId(), loginMember);
-        Member actor = findMember(loginMember.getId());
 
-        // 누가 지웠는지 남기고, FK 때문에 하위 작업 → 히스토리 → 업무 순서로 지운다
-        deletionLogRepository.save(DeletionLog.task(task, actor));
+        // FK 때문에 하위 작업 → 히스토리 → 업무 순서로 지운다
         subtaskRepository.deleteByTaskId(taskId);
         taskHistoryRepository.deleteByTaskId(taskId);
         taskRepository.delete(task);
