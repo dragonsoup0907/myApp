@@ -17,9 +17,9 @@ public class AuthApiController {
 
     private final AuthService authService;
 
-    // 로그인 (비회원). 화면은 성공 여부만 보므로 본문 없이 204
+    // 로그인 (비회원).
     @PostMapping("/login")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT) // 204 NO_CONTENT
     public void login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         Long memberId = authService.login(request);
 
@@ -33,7 +33,7 @@ public class AuthApiController {
 
     // 로그아웃 (회원)
     @PostMapping("/logout")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT) // 204 NO_CONTENT
     public void logout(HttpSession session) {
         session.invalidate();
     }

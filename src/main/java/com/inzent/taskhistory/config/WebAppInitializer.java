@@ -25,7 +25,7 @@ public class WebAppInitializer extends AbstractAnnotationConfigDispatcherServlet
         return new String[] { "/" }; // 전부 
     }
     
-    // UTF-8 필터 등록. true는 요청·응답 모두 UTF-8로 강제 (한글 깨짐 방지)
+    // UTF-8 필터 등록
     @Override
     protected Filter[] getServletFilters() {
         return new Filter[] { new CharacterEncodingFilter("UTF-8", true) };

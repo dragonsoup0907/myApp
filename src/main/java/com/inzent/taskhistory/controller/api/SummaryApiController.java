@@ -23,14 +23,14 @@ public class SummaryApiController {
     private final WeeklyReportService weeklyReportService;
 
     // 요약 (멤버)
-    @GetMapping("/summary")
+    @GetMapping("/summary") // 200 OK
     public SummaryResponse summary(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                    @PathVariable Long spaceId) {
         return summaryService.summary(spaceId, loginMember);
     }
 
     // 최근 활동 더 불러오기 (멤버): 마지막으로 받은 히스토리(beforeId)보다 오래된 20건
-    @GetMapping("/summary/activities")
+    @GetMapping("/summary/activities") // 200 OK
     public List<ActivityResponse> activities(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                              @PathVariable Long spaceId,
                                              @RequestParam Long beforeId) {
@@ -38,7 +38,7 @@ public class SummaryApiController {
     }
 
     // 내 주간보고 데이터 (멤버). weekStart는 월요일 날짜, 없으면 이번 주
-    @GetMapping("/weekly-report")
+    @GetMapping("/weekly-report") // 200 OK
     public WeeklyReportResponse weeklyReport(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                              @PathVariable Long spaceId,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
