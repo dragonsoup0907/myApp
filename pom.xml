@@ -61,12 +61,12 @@
         </dependency>
 
         <!-- DB -->
-        <!-- Spring Data JPA -->
+        <!-- JPA 편의성 -->
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-jpa</artifactId>
         </dependency>
-        <!-- Hibernate -->
+        <!-- Hibernate (ORM) -->
         <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
@@ -84,24 +84,25 @@
         </dependency>
 
         <!-- 검증, 암호화-->
-        <!-- Hibernate Validator -->
+        <!-- 요청값 검증 -->
         <dependency>
             <groupId>org.hibernate.validator</groupId>
             <artifactId>hibernate-validator</artifactId>
         </dependency>
-        <!-- Spring Security Crypto (BCrypt) -->
+        <!-- BCrypt 암호화 -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
         <!-- 로그-->
-        <!-- Logback (CVE-2026-19880, CVE-2026-104721 수정 버전. classic과 core 버전을 맞춘다) -->
+        <!-- SLF4J로 남긴 로그를 받아 core에 넘김 -->
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
             <version>1.6.8</version>
         </dependency>
+        <!-- 실제로 콘솔·파일에 씀 -->
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-core</artifactId>

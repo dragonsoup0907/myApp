@@ -27,7 +27,7 @@ public class TaskApiController {
     private final TaskService taskService;
 
     // 업무 목록 조회 (멤버)
-    @GetMapping("/spaces/{spaceId}/tasks")
+    @GetMapping("/spaces/{spaceId}/tasks") // 200 OK
     public PageResponse<TaskListResponse> list(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                                @PathVariable Long spaceId,
                                                @RequestParam(defaultValue = "1") @Min(1) int page,
@@ -39,15 +39,15 @@ public class TaskApiController {
 
     // 업무 등록 (멤버)
     @PostMapping("/spaces/{spaceId}/tasks")
-    @ResponseStatus(HttpStatus.CREATED)
+    @ResponseStatus(HttpStatus.CREATED) // 201 CREATED
     public IdResponse create(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                              @PathVariable Long spaceId,
                              @Valid @RequestBody TaskCreateRequest request) {
         return new IdResponse(taskService.create(spaceId, loginMember, request));
     }
 
-    // 내 업무 (회원): 내가 멤버인 모든 스페이스
-    @GetMapping("/tasks/mine")
+    // 내 업무 (회원)
+    @GetMapping("/tasks/mine") // 200 OK
     public PageResponse<MyTaskResponse> mine(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                              @RequestParam(defaultValue = "1") @Min(1) int page,
                                              @RequestParam(defaultValue = "false") boolean includeDone) {
@@ -55,14 +55,14 @@ public class TaskApiController {
     }
 
     // 업무 상세 조회 (멤버)
-    @GetMapping("/tasks/{taskId}")
+    @GetMapping("/tasks/{taskId}") // 200 OK
     public TaskDetailResponse detail(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId) {
         return taskService.getDetail(taskId, loginMember);
     }
 
     // 업무 수정 (멤버)
-    @PatchMapping("/tasks/{taskId}")
+    @PatchMapping("/tasks/{taskId}") // 200 OK
     public TaskDetailResponse update(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId,
                                      @Valid @RequestBody TaskUpdateRequest request) {
@@ -71,7 +71,7 @@ public class TaskApiController {
 
     // 업무 삭제 (멤버, 영구 삭제)
     @DeleteMapping("/tasks/{taskId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT) // 204 NO_CONTENT
     public void delete(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                        @PathVariable Long taskId) {
         taskService.delete(taskId, loginMember);

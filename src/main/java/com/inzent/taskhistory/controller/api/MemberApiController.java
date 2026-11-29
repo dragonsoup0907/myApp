@@ -22,19 +22,19 @@ public class MemberApiController {
 
     // 회원가입 (비회원)
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
+    @ResponseStatus(HttpStatus.CREATED) // 204 NO_CONTENT
     public IdResponse signup(@Valid @RequestBody SignupRequest request) {
         return new IdResponse(memberService.signup(request));
     }
 
-    // 내 정보 조회 (회원). 인터셉터가 이번 요청에서 조회한 회원을 그대로 쓴다 (@RequestAttribute로 받음)
-    @GetMapping("/me")
+    // 내 정보 조회 (회원)
+    @GetMapping("/me") // 200 OK
     public MemberResponse me(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember) {
         return MemberResponse.from(loginMember);
     }
 
-    // 개인정보 수정 (회원, 본인만: URL로 id를 받지 않는다)
-    @PatchMapping("/me")
+    // 개인정보 수정 (회원, 본인만)
+    @PatchMapping("/me") // 200 OK
     public MemberResponse updateProfile(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                         @Valid @RequestBody UpdateProfileRequest request) {
         return memberService.updateProfile(loginMember.getId(), request);
@@ -42,7 +42,7 @@ public class MemberApiController {
 
     // 비밀번호 변경 (회원)
     @PatchMapping("/me/password")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT) // 204 NO_CONTENT
     public void changePassword(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                @Valid @RequestBody ChangePasswordRequest request) {
         memberService.changePassword(loginMember.getId(), request);

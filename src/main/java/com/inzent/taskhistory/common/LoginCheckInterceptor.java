@@ -58,7 +58,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor { // 컨트롤�
             return null;
         }
         
-        // 세션에는 id만 두고 매번 DB에서 조회한다. 이름·이메일을 바꾸면 바로 반영되고 세션이 가벼워진다
+        // 세션에는 id만 두고 매번 사용자 정보는 DB에서 조회
         return memberRepository.findById(memberId).orElse(null);
     }
 }

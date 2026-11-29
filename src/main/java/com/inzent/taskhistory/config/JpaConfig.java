@@ -23,7 +23,7 @@ import java.util.Properties;
 @PropertySource("classpath:jdbc-${spring.profiles.active}.properties") // DB 접속 정보는 소스에 넣지 않고 환경별 파일로 (git에 올리지 않음)
 public class JpaConfig {
     
-    // DB 연결. HikariCP는 연결을 미리 만들어 두고 다시 쓴다 (요청마다 새로 연결하면 느림)
+    // 커넥션 풀 연결
     @Bean
     public DataSource dataSource(Environment env) {
         HikariConfig config = new HikariConfig();
@@ -34,7 +34,7 @@ public class JpaConfig {
         return new HikariDataSource(config);
     }
     
-    // 엔티티와 테이블 연결
+    // 엔티티와 DB 테이블 연결
     @Bean
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource) {
         LocalContainerEntityManagerFactoryBean emf = new LocalContainerEntityManagerFactoryBean();

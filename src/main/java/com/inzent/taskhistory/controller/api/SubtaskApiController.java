@@ -23,7 +23,7 @@ public class SubtaskApiController {
 
     // 하위 작업 추가 (멤버)
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
+    @ResponseStatus(HttpStatus.CREATED) // 201 CREATED
     public TaskDetailResponse add(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                   @PathVariable Long taskId,
                                   @Valid @RequestBody SubtaskCreateRequest request) {
@@ -31,7 +31,7 @@ public class SubtaskApiController {
     }
 
     // 하위 작업 상세 (멤버)
-    @GetMapping("/{subtaskId}")
+    @GetMapping("/{subtaskId}") // 200 OK
     public SubtaskDetailResponse detail(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                         @PathVariable Long taskId,
                                         @PathVariable Long subtaskId) {
@@ -39,7 +39,7 @@ public class SubtaskApiController {
     }
 
     // 하위 작업 수정: 제목, 내용, 완료 여부, 담당자 (멤버)
-    @PatchMapping("/{subtaskId}")
+    @PatchMapping("/{subtaskId}")  // 200 OK
     public TaskDetailResponse update(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId,
                                      @PathVariable Long subtaskId,
@@ -48,7 +48,7 @@ public class SubtaskApiController {
     }
 
     // 하위 작업 삭제 (멤버)
-    @DeleteMapping("/{subtaskId}")
+    @DeleteMapping("/{subtaskId}") // 200 OK
     public TaskDetailResponse delete(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId,
                                      @PathVariable Long subtaskId) {
