@@ -33,7 +33,7 @@ public class SpaceService {
     private final TaskHistoryRepository taskHistoryRepository;
 
     // 내 스페이스 목록
-    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
+    @Transactional(readOnly = true)
     public List<SpaceListResponse> list(Member loginMember) {
         List<Space> spaces = spaceRepository.findByMemberId(loginMember.getId());
 
@@ -80,27 +80,28 @@ public class SpaceService {
         space.rename(name);
     }
 
-    /**
-     * 스페이스 영구 삭제 (주인). 스페이스에 속한 모든 것을 지운다
-     * 실수는 화면에서 막는다: 주인만 지울 수 있고, 스페이스 이름을 똑같이 입력해야 지워진다
-     * FK 때문에 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순서로 지운다
-     */
+ 
+    // 스페이스 삭제
     @Transactional
     public void delete(Long spaceId, Member loginMember) {
+        // 주인인지 확인
         Space space = spaceAccess.requireOwner(spaceId, loginMember);
 
-        subtaskRepository.deleteBySpaceId(spaceId);
-        taskHistoryRepository.deleteBySpaceId(spaceId);
-        taskRepository.deleteBySpaceId(spaceId);
-        epicRepository.deleteBySpaceId(spaceId);
-        spaceMemberRepository.deleteBySpaceId(spaceId);
-        spaceRepository.delete(space);
+        subtaskRepository.deleteBySpaceId(spaceId); // 하위업무삭제
+        taskHistoryRepository.deleteBySpaceId(spaceId); // 업무이력삭제
+        taskRepository.deleteBySpaceId(spaceId); // 업무삭제
+        epicRepository.deleteBySpaceId(spaceId); // 에픽삭제
+        spaceMemberRepository.deleteBySpaceId(spaceId); // 스페이스멤버 삭제
+        spaceRepository.delete(space); // 스페이스 삭제
     }
 
-    // 멤버 목록
+    // 스페이스 멤버 목록 조회
     @Transactional(readOnly = true)
     public List<SpaceMemberResponse> members(Long spaceId, Member loginMember) {
+        // 멤버인지 확인
         Space space = spaceAccess.requireMember(spaceId, loginMember);
+        
+        // 스페이스 멤버 목록 조회
         List<SpaceMemberResponse> result = new ArrayList<>();
         for (SpaceMember spaceMember : spaceMemberRepository.findWithMemberBySpaceId(spaceId)) {
             result.add(SpaceMemberResponse.of(spaceMember, space));
@@ -111,53 +112,68 @@ public class SpaceService {
     // 이메일로 초대 (주인). 수락 절차 없이 바로 멤버가 된다
     @Transactional
     public SpaceMemberResponse invite(Long spaceId, Member loginMember, String email) {
+        // 요청한 사람이 주인인지 확인
         Space space = spaceAccess.requireOwner(spaceId, loginMember);
-
-        // 가입한 회원인지
+        
+        // 초대한 사람이 회원인지 확인
         Member member = memberRepository.findByEmail(EmailNormalizer.normalize(email)).orElse(null);
         if (member == null) {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
         }
 
-        // 이미 멤버인지
+        // 초대한 사람이 이미 멤버인지 확인
         if (spaceMemberRepository.existsBySpaceIdAndMemberId(spaceId, member.getId())) {
             throw new BusinessException(ErrorCode.ALREADY_SPACE_MEMBER);
         }
         return SpaceMemberResponse.of(spaceMemberRepository.save(new SpaceMember(space, member)), space);
     }
 
-    // 내보내기 (주인). 그 사람이 쓴 업무·맡은 업무는 남는다
+    // 내보내기 (주인)
     @Transactional
     public void kick(Long spaceId, Long memberId, Member loginMember) {
+        // 스페이스 주인인지 확인
         Space space = spaceAccess.requireOwner(spaceId, loginMember);
 
-        // 주인은 내보낼 수 없다
+        // 주인은 내보낼 수 없음
         if (space.isOwner(memberId)) {
             throw new BusinessException(ErrorCode.OWNER_CANNOT_LEAVE);
         }
+        
+        // 내보내기
         spaceMemberRepository.delete(findSpaceMember(spaceId, memberId));
     }
 
     // 스스로 나가기. 주인은 주인을 넘긴 뒤에만
     @Transactional
     public void leave(Long spaceId, Member loginMember) {
+        // 멤버인지 확인
         Space space = spaceAccess.requireMember(spaceId, loginMember);
+        
+        // 주인은 못떠남
         if (space.isOwner(loginMember.getId())) {
             throw new BusinessException(ErrorCode.OWNER_CANNOT_LEAVE);
         }
+        
+        // 삭제
         spaceMemberRepository.delete(findSpaceMember(spaceId, loginMember.getId()));
     }
 
     // 주인 넘기기 (주인). 멤버에게만 넘길 수 있다
     @Transactional
     public void changeOwner(Long spaceId, Member loginMember, Long newOwnerId) {
+        // 요청자가 주인인지 확인
         Space space = spaceAccess.requireOwner(spaceId, loginMember);
+        
+        // 주인을 받을 수 있는 대상인지 확인
         Member newOwner = spaceAccess.requireCurrentMember(spaceId, newOwnerId);
+        
+        // 주인 넘기기
         space.changeOwner(newOwner);
     }
 
     // 스페이스 멤버 한 명. 멤버가 아니면 NOT_SPACE_MEMBER
     private SpaceMember findSpaceMember(Long spaceId, Long memberId) {
+        // 지정한 스페이스의 멤버가 맞는지 확인
         SpaceMember spaceMember = spaceMemberRepository.findBySpaceIdAndMemberId(spaceId, memberId).orElse(null);
         if (spaceMember == null) {
             throw new BusinessException(ErrorCode.NOT_SPACE_MEMBER);

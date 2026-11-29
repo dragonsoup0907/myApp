@@ -28,41 +28,59 @@ public class SubtaskService {
     private final TaskHistoryRepository taskHistoryRepository;
     private final TaskRepository taskRepository;
 
-    // 하위 작업 상세: 상위 업무 정보와 함께
-    @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
+    // 하위 작업 상세 조회
+    @Transactional(readOnly = true)
     public SubtaskDetailResponse getDetail(Long taskId, Long subtaskId, Member loginMember) {
+        // 스페이스의 멤버인지 확인
         Task task = taskService.findTask(taskId);
         spaceAccess.requireMember(task.getSpace().getId(), loginMember);
+
+        // 하위업무 조회
         Subtask subtask = findSubtask(subtaskId, taskId);
         return SubtaskDetailResponse.of(subtask, task, spaceAccess.memberIds(task.getSpace().getId()));
     }
 
-    // 하위 작업 추가. 담당자를 고르지 않으면 추가하는 사람
+    // 하위 작업 추가
     @Transactional
     public TaskDetailResponse add(Long taskId, Member loginMember, SubtaskCreateRequest request) {
+        // 상위 업무 조회
         Task task = taskService.findTask(taskId);
         Long spaceId = task.getSpace().getId();
+
+        // 그 업무가 있는 스페이스의 멤버인지 확인
         spaceAccess.requireMember(spaceId, loginMember);
         Member actor = taskService.findMember(loginMember.getId());
-
+        
+        // 담당자 처리 
         Member assignee = actor;
-        if (request.assigneeId() != null) {
+        // 담당자 없으면 작성자로 지정
+        if (request.assigneeId() != null) { 
             assignee = spaceAccess.requireCurrentMember(spaceId, request.assigneeId());
         }
-
+        
+        // 하위작업 저장
         subtaskRepository.save(new Subtask(task, assignee, request.title()));
+        
+        // 업무이력 저장
         taskHistoryRepository.save(TaskHistory.updated(task, actor, HistoryField.SUBTASK_ADD,
                 null, request.title(), null));
+
+        // 진행도 다시 계산
         return recalculate(task, actor, SubtaskChange.ADDED);
     }
 
-    // 하위 작업 수정: 제목, 담당자, 완료 여부 중 보낸 것만
+    // 하위 작업 수정
     @Transactional
     public TaskDetailResponse update(Long taskId, Long subtaskId, Member loginMember, SubtaskUpdateRequest request) {
+        // 상위 업무 조회
         Task task = taskService.findTask(taskId);
         Long spaceId = task.getSpace().getId();
+
+        // 그 스페이스의 멤버인지 확인
         spaceAccess.requireMember(spaceId, loginMember);
         Member actor = taskService.findMember(loginMember.getId());
+
+        // 하위작업 데이터 조회
         Subtask subtask = findSubtask(subtaskId, taskId);
 
         // 제목·내용 수정은 히스토리에 남기지 않는다
@@ -73,49 +91,68 @@ public class SubtaskService {
             subtask.changeContent(request.content());
         }
 
-        // 담당자 변경: "API 설계 (홍길동)" → "API 설계 (김철수)"
+        // 담당자 변경된 경우
         if (request.assigneeId() != null && !request.assigneeId().equals(subtask.getAssignee().getId())) {
+            // 하위작업 당담장 권한 확인
             Member assignee = spaceAccess.requireCurrentMember(spaceId, request.assigneeId());
+            // 이전 업무이력
             String before = subtask.getTitle() + " (" + subtask.getAssignee().getName() + ")";
+            // 하위업무 담당자 수정
             subtask.assign(assignee);
+            // 업무이력에 저장
             taskHistoryRepository.save(TaskHistory.updated(task, actor, HistoryField.SUBTASK_ASSIGNEE,
                     before, subtask.getTitle() + " (" + assignee.getName() + ")", null));
         }
 
         // 완료 체크·해제가 실제로 바뀌었을 때만 진행도를 다시 계산
         if (request.done() != null && subtask.check(request.done(), LocalDateTime.now())) {
-            HistoryField field = request.done() ? HistoryField.SUBTASK_DONE : HistoryField.SUBTASK_UNDONE;
-            taskHistoryRepository.save(TaskHistory.updated(task, actor, field, null, subtask.getTitle(), null));
-            return recalculate(task, actor, request.done() ? SubtaskChange.DONE : SubtaskChange.UNDONE);
+            HistoryField field = request.done() ? HistoryField.SUBTASK_DONE : HistoryField.SUBTASK_UNDONE; // 완료여부
+            taskHistoryRepository.save(TaskHistory.updated(task, actor, field, null, subtask.getTitle(), null)); // 업무 이력에 추가
+            return recalculate(task, actor, request.done() ? SubtaskChange.DONE : SubtaskChange.UNDONE); // 진행도 재계산
         }
+        
+        // 업무 상세 조회
         return taskService.toDetail(task);
     }
 
     // 하위 작업 삭제 (실제 삭제, 히스토리에 제목을 남긴다)
     @Transactional
     public TaskDetailResponse delete(Long taskId, Long subtaskId, Member loginMember) {
+        // 상위업무 조회
         Task task = taskService.findTask(taskId);
+
+        // 스페이스 멤버인지 확인
         spaceAccess.requireMember(task.getSpace().getId(), loginMember);
-        Member actor = taskService.findMember(loginMember.getId());
+
+        // 하위업무 조회
         Subtask subtask = findSubtask(subtaskId, taskId);
 
-        taskHistoryRepository.save(TaskHistory.updated(task, actor, HistoryField.SUBTASK_DELETE,
+        // 업무이력에 하위업무 삭제 이력 추가
+        taskHistoryRepository.save(TaskHistory.updated(task, loginMember, HistoryField.SUBTASK_DELETE,
                 subtask.getTitle(), null, null));
+        
+        // 하위업무 삭제
         subtaskRepository.delete(subtask);
-        return recalculate(task, actor, SubtaskChange.DELETED);
+        
+        // 업무 진행도 재계산
+        return recalculate(task, loginMember, SubtaskChange.DELETED);
     }
 
-    // 하위 작업 건수로 진행도·상태를 다시 맞추고, 바뀐 것은 히스토리로 남긴 뒤 상세를 돌려준다
+    // 업무 상태 변경시 하위업무 상태 변경 및 업무 이력 추가
     private TaskDetailResponse recalculate(Task task, Member actor, SubtaskChange change) {
-        // 건수 쿼리 전에 Hibernate가 하위 작업 변경을 자동으로 DB에 반영한다
-        int total = (int) subtaskRepository.countByTaskId(task.getId());
-        int done = (int) subtaskRepository.countByTaskIdAndDone(task.getId(), true);
+        int total = (int) subtaskRepository.countByTaskId(task.getId()); // 업무의 전체 하위업무 수
+        int done = (int) subtaskRepository.countByTaskIdAndDone(task.getId(), true); // 완료처리된 하위업무 수
 
+        // 하위 업무 상태 변경 확인
         List<FieldChange> changes = task.applySubtaskChange(change, total, done);
+
+        // 상태 변경 히스토리 저장
         taskService.saveHistories(task, actor, changes, null);
 
-        // 버전·수정일을 반영한 값을 돌려주기 위해 먼저 DB에 쓴다
+        // DB에 저장
         taskRepository.flush();
+        
+        // 업무 상세 조회
         return taskService.toDetail(task);
     }
 

@@ -38,19 +38,22 @@ public class SummaryService {
     // 요약 화면 데이터 한 번에
     @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public SummaryResponse summary(Long spaceId, Member loginMember) {
+        // 스페이스 멤버만 조회 가능
         spaceAccess.requireMember(spaceId, loginMember);
+
+        // 오늘부터 7일 뒤까지
         LocalDateTime now = LocalDateTime.now();
         LocalDate today = now.toLocalDate();
         LocalDateTime since = now.minusDays(DAYS);
 
-        // 1. 맨 위 카드 4개
+        // 1. 맨 위 카드 4개 : 지난 7일 동안 만든 업무 수, 수정된 업무 수, 완료된 업무 수, 앞으로 7일 안에 마감인 업무 수
         SummaryResponse.Recent recent = new SummaryResponse.Recent(
                 taskRepository.countBySpaceIdAndCreatedAtGreaterThanEqual(spaceId, since),
                 taskRepository.countBySpaceIdAndUpdatedAtGreaterThanEqual(spaceId, since),
                 taskHistoryRepository.countCompletedSince(spaceId, since),
                 taskRepository.countDueBetween(spaceId, today, today.plusDays(DAYS)));
 
-        // 2. 상태 개요: 0건인 상태도 넣는다
+        // 2. 상태 개요: 상태별 업무 수
         Map<TaskStatus, Long> statusMap = new EnumMap<>(TaskStatus.class);
         for (StatusCount row : taskRepository.countByStatus(spaceId)) {
             statusMap.put(row.status(), row.count());
@@ -60,17 +63,22 @@ public class SummaryService {
             statusCounts.add(new SummaryResponse.StatusItem(status, statusMap.getOrDefault(status, 0L)));
         }
 
-        // 3. 팀 업무량, 4. 최근 활동, 5. 주간보고 카드, 6. 차주 계획 카드
+        // 3. 주간 보고카드
         WeeklyReportResponse weekly = buildReport(spaceId, loginMember.getId(), null);
         List<String> titles = new ArrayList<>();
         for (WeeklyReportResponse.Item item : weekly.tasks()) {
             titles.add(item.title());
         }
+
+        // 4. 차주 계획 카드
         NextWeekPlanResponse plan = buildNextWeekPlan(spaceId, loginMember.getId());
         List<String> planTitles = new ArrayList<>();
         for (NextWeekPlanResponse.Item item : plan.tasks()) {
             planTitles.add(item.title());
         }
+
+        // 5. 팀 업무량(담당자별 미완료 업무 비율)
+        // 6. 최근 활동
         return new SummaryResponse(recent, statusCounts, workload(spaceId),
                 activities(spaceId, null),
                 new SummaryResponse.Weekly(weekly.weekStart(), weekly.weekEnd(), titles),
@@ -80,8 +88,8 @@ public class SummaryService {
     // 최근 활동 더 불러오기
     @Transactional(readOnly = true)
     public List<ActivityResponse> moreActivities(Long spaceId, Member loginMember, Long beforeId) {
-        spaceAccess.requireMember(spaceId, loginMember);
-        return activities(spaceId, beforeId);
+        spaceAccess.requireMember(spaceId, loginMember); // 스페이스 멤버인지 확인
+        return activities(spaceId, beforeId);  // 다음 20개 이력 조회
     }
 
     // 담당자별 미완료 업무 건수와 비율, 많은 순
@@ -112,7 +120,7 @@ public class SummaryService {
         return result;
     }
 
-    // 최근 활동: 히스토리 최신순 20건. beforeId가 있으면 그보다 오래된 것 (더 불러오기)
+    // 최근 활동: beforeId가 있으면 그보다 오래된 것 20개 더 불러오기
     private List<ActivityResponse> activities(Long spaceId, Long beforeId) {
         List<ActivityResponse> result = new ArrayList<>();
         for (TaskHistory history : taskHistoryRepository.findRecent(spaceId, beforeId, PageRequest.of(0, ACTIVITY_SIZE))) {

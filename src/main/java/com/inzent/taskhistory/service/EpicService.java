@@ -37,9 +37,13 @@ public class EpicService {
             keyword = null;
         }
 
-        // 에픽별 업무 수를 한 번에 센다
-        Map<Long, Long> taskCounts = toMap(taskRepository.countByEpic(spaceId));
-
+        // 에픽별 업무 수를 한 번에 세기
+        Map<Long, Long> taskCounts = new HashMap<>();
+        for (IdCount row : taskRepository.countByEpic(spaceId)) {
+            taskCounts.put(row.id(), row.count());
+        }
+        
+        // 검색
         List<EpicResponse> result = new ArrayList<>();
         for (Epic epic : epicRepository.search(spaceId, keyword)) {
             result.add(EpicResponse.of(epic, taskCounts.getOrDefault(epic.getId(), 0L)));
@@ -47,14 +51,19 @@ public class EpicService {
         return result;
     }
 
-    // 에픽 등록. 이름은 스페이스 안에서 중복 불가 (대소문자 무시)
+    // 에픽 등록.
     @Transactional
     public EpicResponse create(Long spaceId, Member loginMember, EpicCreateRequest request) {
+        // 멤버인지 확인
         Space space = spaceAccess.requireMember(spaceId, loginMember);
+        
+        // 에픽 이름 중복 확인
         String name = request.name().trim();
         if (epicRepository.existsBySpaceIdAndName(spaceId, name)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EPIC_NAME);
         }
+        
+        // 저장
         Epic epic = epicRepository.save(new Epic(space, name, request.description()));
         return EpicResponse.of(epic, 0);
     }
@@ -62,7 +71,10 @@ public class EpicService {
     // 에픽 수정
     @Transactional
     public void update(Long epicId, Member loginMember, EpicUpdateRequest request) {
+        // 에픽 조회
         Epic epic = findEpic(epicId);
+        
+        // 멤버인지 확인
         spaceAccess.requireMember(epic.getSpace().getId(), loginMember);
 
         // 이름을 바꿀 때만 중복 확인
@@ -71,36 +83,39 @@ public class EpicService {
                 && epicRepository.existsBySpaceIdAndName(epic.getSpace().getId(), name)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EPIC_NAME);
         }
+        
+        // 에픽 수정
         epic.update(name, request.description());
     }
 
     // 에픽 삭제: 업무가 하나도 없을 때만 (업무가 에픽 없이 남지 않게)
     @Transactional
     public void delete(Long epicId, Member loginMember) {
+        // 에픽 조회
         Epic epic = findEpic(epicId);
+        
+        // 멤버인지 확인
         spaceAccess.requireMember(epic.getSpace().getId(), loginMember);
-
+        
+        // 에픽에 업무가 있는 경우 예외 처리
         if (taskRepository.existsByEpicId(epicId)) {
             throw new BusinessException(ErrorCode.EPIC_NOT_EMPTY);
         }
+        
+        // 에픽 삭제
         epicRepository.delete(epic);
     }
 
-    // 에픽 조회. 없으면 EPIC_NOT_FOUND (스페이스는 id만 쓰므로 함께 가져오지 않는다)
+    // 에픽 조회
     private Epic findEpic(Long epicId) {
+        // 에픽 조회
         Epic epic = epicRepository.findById(epicId).orElse(null);
+
+        // 없는 에픽인 경우 예외처리
         if (epic == null) {
             throw new BusinessException(ErrorCode.EPIC_NOT_FOUND);
         }
-        return epic;
-    }
 
-    // group by 결과를 id → 건수 맵으로
-    private Map<Long, Long> toMap(List<IdCount> rows) {
-        Map<Long, Long> map = new HashMap<>();
-        for (IdCount row : rows) {
-            map.put(row.id(), row.count());
-        }
-        return map;
+        return epic;
     }
 }

@@ -23,12 +23,14 @@ public class SpaceAccess {
     private final SpaceMemberRepository spaceMemberRepository;
     private final MemberRepository memberRepository;
 
-    // 없는 스페이스면 404, 멤버가 아니면 403
+    // 멤버 확인
     public Space requireMember(Long spaceId, Member member) {
         Space space = spaceRepository.findWithOwnerById(spaceId).orElse(null);
+        // 없는 스페이인 경우 404
         if (space == null) {
             throw new BusinessException(ErrorCode.SPACE_NOT_FOUND);
         }
+        // 멤버가 아니면 403
         if (!spaceMemberRepository.existsBySpaceIdAndMemberId(spaceId, member.getId())) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
@@ -44,15 +46,16 @@ public class SpaceAccess {
         return space;
     }
 
-    // 담당자·주인으로 고를 회원은 지금 스페이스 멤버여야 한다 (나간 사람은 고를 수 없음)
+    // 주인 넘길수 있는지 확인
     public Member requireCurrentMember(Long spaceId, Long memberId) {
+        // 현재 멤버인지 확인
         if (!spaceMemberRepository.existsBySpaceIdAndMemberId(spaceId, memberId)) {
             throw new BusinessException(ErrorCode.NOT_SPACE_MEMBER);
         }
         return memberRepository.findById(memberId).orElse(null);
     }
 
-    // 현재 멤버 id 목록. 작성자·담당자의 "(나감)" 표시에 쓴다
+    // 현재 멤버 id 목록. 작성자·담당자의 "(나감)" 표시에 씀
     public Set<Long> memberIds(Long spaceId) {
         return new HashSet<>(spaceMemberRepository.findMemberIdsBySpaceId(spaceId));
     }

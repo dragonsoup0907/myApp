@@ -21,18 +21,21 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // 회원가입: 이메일 정리 → 중복 확인 → bcrypt 해시 후 저장
+    // 회원가입
     @Transactional
     public Long signup(SignupRequest request) {
+        // 이메일 처리
         String email = EmailNormalizer.normalize(request.email());
 
-        // 이메일 중복
+        // 이메일 중복 확인
         if (memberRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
 
-        // 비밀번호 암호화해서 저장
+        // 비밀번호 암호화
         Member member = new Member(passwordEncoder.encode(request.password()), request.name(), email);
+        
+        // 회원가입
         return memberRepository.save(member).getId();
     }
 
@@ -40,18 +43,23 @@ public class MemberService {
     @Transactional
     public MemberResponse updateProfile(Long memberId, UpdateProfileRequest request) {
         Member member = findMember(memberId);
+        
         String email = EmailNormalizer.normalize(request.email());
 
-        // 이메일은 로그인 아이디라서 바꿀 때 현재 비밀번호를 확인하고 중복도 확인
+        // 이메일이 수정되었는지 확인
         if (email != null && !email.equals(member.getEmail())) {
+            // 비밀번호 수정되었는지 확인
             if (request.currentPassword() == null
                     || !passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
                 throw new BusinessException(ErrorCode.INVALID_CURRENT_PASSWORD);
             }
+            // 존재하는 이메인지 확인
             if (memberRepository.existsByEmail(email)) {
                 throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
             }
         }
+        
+        // 개인정보 수정
         member.updateProfile(request.name(), email);
         return MemberResponse.from(member);
     }
@@ -64,6 +72,8 @@ public class MemberService {
         if (!passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
             throw new BusinessException(ErrorCode.INVALID_CURRENT_PASSWORD);
         }
+
+        // 비밀번호 변경
         member.changePassword(passwordEncoder.encode(request.newPassword()));
     }
 
