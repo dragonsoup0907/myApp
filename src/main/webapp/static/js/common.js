@@ -47,8 +47,7 @@ const LABELS = {
         EPIC: '에픽', ASSIGNEE: '담당자',
         SUBTASK_ADD: '하위 작업 추가', SUBTASK_DONE: '하위 작업 완료', SUBTASK_UNDONE: '하위 작업 완료 해제',
         SUBTASK_DELETE: '하위 작업 삭제', SUBTASK_ASSIGNEE: '하위 작업 담당자'
-    },
-    action: { CREATE: '등록', UPDATE: '수정' }
+    }
 };
 
 function label(group, code) {
@@ -102,8 +101,8 @@ function valueText(field, value) {
 
 // 히스토리 한 줄의 변경 내용 (업무 상세, 요약 최근 활동에서 같이 쓴다). 업무 내용은 펼쳐 볼 수 있게
 function historyText(h, showContent) {
-    if (h.action !== 'UPDATE') {
-        return '업무 ' + label('action', h.action);
+    if (h.action === 'CREATE') {
+        return '업무 등록';
     }
     switch (h.field) {
         case 'CONTENT':
