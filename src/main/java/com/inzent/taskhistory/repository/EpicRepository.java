@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
-import java.util.Optional;
 
 public interface EpicRepository extends JpaRepository<Epic, Long> {
 
@@ -21,10 +20,6 @@ public interface EpicRepository extends JpaRepository<Epic, Long> {
     List<Epic> search(@Param("spaceId") Long spaceId, @Param("keyword") String keyword);
 
     boolean existsBySpaceIdAndName(Long spaceId, String name);
-
-    // 수정·삭제: 스페이스를 함께 가져옴 (권한 확인용)
-    @Query("select e from Epic e join fetch e.space where e.id = :id")
-    Optional<Epic> findWithSpaceById(@Param("id") Long id);
 
     long countBySpaceId(Long spaceId);
 

@@ -241,7 +241,7 @@ public class TaskService {
 
     // 같은 스페이스의 에픽만 고를 수 있다
     private Epic findEpicInSpace(Long epicId, Long spaceId) {
-        Epic epic = epicRepository.findWithSpaceById(epicId).orElse(null);
+        Epic epic = epicRepository.findById(epicId).orElse(null);
         if (epic == null || !epic.getSpace().getId().equals(spaceId)) {
             throw new BusinessException(ErrorCode.EPIC_NOT_FOUND);
         }
