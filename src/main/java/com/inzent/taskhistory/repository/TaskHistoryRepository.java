@@ -16,8 +16,6 @@ public interface TaskHistoryRepository extends JpaRepository<TaskHistory, Long> 
     @Query("select h from TaskHistory h join fetch h.actor where h.task.id = :taskId order by h.id desc")
     List<TaskHistory> findByTaskId(@Param("taskId") Long taskId);
 
-    long countByTaskId(Long taskId);
-
     // 최근 활동: 최신순(id가 클수록 나중). beforeId가 있으면 그보다 오래된 것만 (개수는 pageable로 자른다)
     @Query("""
             select h from TaskHistory h join fetch h.actor join fetch h.task t

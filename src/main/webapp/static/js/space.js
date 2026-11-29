@@ -198,4 +198,4 @@ document.getElementById('fSwimlane').addEventListener('change', (e) => {
 loadSpaceHead();
 Space.readUrl();
 Space.loadEpicOptions();
-Space.showTab(INITIAL_TAB || Space.tab, false);
+Space.showTab(Space.tab, false);

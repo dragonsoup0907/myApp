@@ -88,8 +88,6 @@ public class SubtaskService {
             taskHistoryRepository.save(TaskHistory.updated(task, actor, field, null, subtask.getTitle(), null));
             return recalculate(task, actor, request.done() ? SubtaskChange.DONE : SubtaskChange.UNDONE);
         }
-
-        taskRepository.flush();
         return taskService.toDetail(task);
     }
 
@@ -109,8 +107,7 @@ public class SubtaskService {
 
     // 하위 작업 건수로 진행도·상태를 다시 맞추고, 바뀐 것은 히스토리로 남긴 뒤 상세를 돌려준다
     private TaskDetailResponse recalculate(Task task, Member actor, SubtaskChange change) {
-        // 건수를 세기 전에 하위 작업 변경을 DB에 쓴다
-        subtaskRepository.flush();
+        // 건수 쿼리 전에 Hibernate가 하위 작업 변경을 자동으로 DB에 반영한다
         int total = (int) subtaskRepository.countByTaskId(task.getId());
         int done = (int) subtaskRepository.countByTaskIdAndDone(task.getId(), true);
 

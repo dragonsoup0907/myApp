@@ -36,7 +36,6 @@ document.getElementById('inviteForm').addEventListener('submit', async (e) => {
     try {
         await api('POST', `/spaces/${SPACE_ID}/members`, formToObject(e.target));
         e.target.reset();
-        delete memberCache[SPACE_ID];
         Members.load();
     } catch (err) {
         showError(err);
@@ -49,7 +48,6 @@ document.getElementById('memberRows').addEventListener('click', async (e) => {
     if (!confirm(`${e.target.dataset.name}님을 내보낼까요? 쓴 업무와 맡은 업무는 그대로 남습니다.`)) return;
     try {
         await api('DELETE', `/spaces/${SPACE_ID}/members/${id}`);
-        delete memberCache[SPACE_ID];
         Members.load();
     } catch (err) {
         showError(err);

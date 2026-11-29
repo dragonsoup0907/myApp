@@ -6,7 +6,6 @@
     <%@ include file="/WEB-INF/views/common/head.jsp" %>
     <script>
         const SPACE_ID = Number('${spaceId}');
-        const INITIAL_TAB = '${tab}';
     </script>
 </head>
 <body>

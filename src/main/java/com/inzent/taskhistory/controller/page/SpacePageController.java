@@ -20,11 +20,10 @@ public class SpacePageController {
         return "redirect:/spaces/" + spaceId + "/tasks";
     }
 
-    // 스페이스 화면 한 장. 주소의 탭으로 처음 열 탭만 정한다 (탭 전환은 화면에서 새로고침 없이)
+    // 스페이스 화면 한 장. 어느 탭을 열지는 화면 JS가 주소를 보고 정한다 (탭 전환은 새로고침 없이)
     @GetMapping("/spaces/{spaceId}/{tab:tasks|summary|epics|members}")
-    public String space(@PathVariable Long spaceId, @PathVariable String tab, Model model) {
+    public String space(@PathVariable Long spaceId, Model model) {
         model.addAttribute("spaceId", spaceId);
-        model.addAttribute("tab", tab);
         return "spaces/space";
     }
 
