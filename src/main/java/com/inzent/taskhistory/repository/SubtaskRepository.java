@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -42,6 +43,22 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
     // 업무들의 완료한 하위 작업 (주간보고)
     @Query("select s from Subtask s where s.task.id in :taskIds and s.done = true order by s.id")
     List<Subtask> findDoneByTaskIds(@Param("taskIds") Collection<Long> taskIds);
+
+    // 업무들의 미완료 하위 작업 (차주 계획)
+    @Query("select s from Subtask s where s.task.id in :taskIds and s.done = false order by s.id")
+    List<Subtask> findOpenByTaskIds(@Param("taskIds") Collection<Long> taskIds);
+
+    // 기간 안에 마감인 남의 미완료 업무 안에서 내가 맡은 미완료 하위 작업과 그 업무 (차주 계획)
+    @Query("""
+            select s from Subtask s join fetch s.task t
+            where t.space.id = :spaceId and s.assignee.id = :assigneeId and s.done = false
+              and t.assignee.id <> :assigneeId
+              and t.status <> com.inzent.taskhistory.domain.TaskStatus.DONE
+              and t.dueDate between :from and :to
+            order by s.id
+            """)
+    List<Subtask> findOpenInOthersTasks(@Param("spaceId") Long spaceId, @Param("assigneeId") Long assigneeId,
+                                        @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     // 기간 안에 내가 완료한 하위 작업과 그 업무 (주간보고)
     @Query("""

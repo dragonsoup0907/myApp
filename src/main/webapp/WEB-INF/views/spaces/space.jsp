@@ -113,6 +113,18 @@
     <p><button type="button" id="copyButton">복사</button> <span id="copied" class="muted"></span></p>
 </dialog>
 
+<%-- 차주 계획 창 --%>
+<dialog id="planDialog">
+    <h3 style="margin-top:0">차주 계획 작성
+        <button type="button" style="float:right" onclick="document.getElementById('planDialog').close()">×</button>
+    </h3>
+    <div class="toolbar">
+        <label><input type="checkbox" id="planIncludeSubtasks" checked> 하위 작업 포함</label>
+    </div>
+    <textarea id="planText" rows="14" cols="70" style="width:100%"></textarea>
+    <p><button type="button" id="planCopyButton">복사</button> <span id="planCopied" class="muted"></span></p>
+</dialog>
+
 <%-- 탭 내용 JS를 모두 먼저 불러 두고(탭 전환 때 바로 쓰려고), 탭을 다루는 space.js를 마지막에 불러 시작한다 --%>
 <script src="${pageContext.request.contextPath}/static/js/board.js"></script>
 <script src="${pageContext.request.contextPath}/static/js/task-list.js"></script>

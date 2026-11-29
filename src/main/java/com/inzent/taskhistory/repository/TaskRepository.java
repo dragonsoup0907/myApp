@@ -137,6 +137,16 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     long countBySpaceId(Long spaceId);
 
+    // 차주 계획: 기간 안에 마감인 내 담당 미완료 업무
+    @Query("""
+            select t from Task t
+            where t.space.id = :spaceId and t.assignee.id = :assigneeId
+              and t.status <> com.inzent.taskhistory.domain.TaskStatus.DONE
+              and t.dueDate between :from and :to
+            """)
+    List<Task> findOpenDueBetween(@Param("spaceId") Long spaceId, @Param("assigneeId") Long assigneeId,
+                                  @Param("from") LocalDate from, @Param("to") LocalDate to);
+
     // 주간보고: 업무 id 목록으로 담당자와 함께 조회
     @Query("select t from Task t join fetch t.assignee where t.id in :ids")
     List<Task> findWithAssigneeByIdIn(@Param("ids") Collection<Long> ids);

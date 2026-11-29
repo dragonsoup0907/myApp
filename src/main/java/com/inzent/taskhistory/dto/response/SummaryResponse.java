@@ -11,7 +11,8 @@ public record SummaryResponse(
         List<StatusItem> statusCounts,
         List<WorkloadItem> workload,
         List<ActivityResponse> activities,
-        Weekly weekly
+        Weekly weekly,
+        NextWeek nextWeek
 ) {
 
     // 맨 위 카드 4개
@@ -27,5 +28,9 @@ public record SummaryResponse(
 
     // 주간보고 카드 (이번 주, 내 업무)
     public record Weekly(LocalDate weekStart, LocalDate weekEnd, List<String> myDoneTitles) {
+    }
+
+    // 차주 계획 카드 (다음 주, 내 업무)
+    public record NextWeek(LocalDate weekStart, LocalDate weekEnd, List<String> myPlanTitles) {
     }
 }

@@ -4,6 +4,7 @@ import com.inzent.taskhistory.common.BusinessException;
 import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.domain.*;
 import com.inzent.taskhistory.dto.response.ActivityResponse;
+import com.inzent.taskhistory.dto.response.NextWeekPlanResponse;
 import com.inzent.taskhistory.dto.response.SummaryResponse;
 import com.inzent.taskhistory.dto.response.WeeklyReportResponse;
 import com.inzent.taskhistory.repository.*;
@@ -59,15 +60,21 @@ public class SummaryService {
             statusCounts.add(new SummaryResponse.StatusItem(status, statusMap.getOrDefault(status, 0L)));
         }
 
-        // 3. 팀 업무량, 4. 최근 활동, 5. 주간보고 카드
+        // 3. 팀 업무량, 4. 최근 활동, 5. 주간보고 카드, 6. 차주 계획 카드
         WeeklyReportResponse weekly = buildReport(spaceId, loginMember.getId(), null);
         List<String> titles = new ArrayList<>();
         for (WeeklyReportResponse.Item item : weekly.tasks()) {
             titles.add(item.title());
         }
+        NextWeekPlanResponse plan = buildNextWeekPlan(spaceId, loginMember.getId());
+        List<String> planTitles = new ArrayList<>();
+        for (NextWeekPlanResponse.Item item : plan.tasks()) {
+            planTitles.add(item.title());
+        }
         return new SummaryResponse(recent, statusCounts, workload(spaceId),
                 activities(spaceId, null),
-                new SummaryResponse.Weekly(weekly.weekStart(), weekly.weekEnd(), titles));
+                new SummaryResponse.Weekly(weekly.weekStart(), weekly.weekEnd(), titles),
+                new SummaryResponse.NextWeek(plan.weekStart(), plan.weekEnd(), planTitles));
     }
 
     // 최근 활동 더 불러오기
@@ -201,5 +208,53 @@ public class SummaryService {
 
     // 정렬용: 보고서 한 줄과 그 줄의 완료 시각 (시각은 응답에 보내지 않는다)
     private record Line(LocalDateTime completedAt, WeeklyReportResponse.Item item) {
+    }
+
+    // 차주 계획: 다음 주가 마감인 내 미완료 업무와 남은 하위 작업을 모은다 (글자는 화면에서 만든다)
+    @Transactional(readOnly = true)
+    public NextWeekPlanResponse nextWeekPlan(Long spaceId, Member loginMember) {
+        spaceAccess.requireMember(spaceId, loginMember);
+        return buildNextWeekPlan(spaceId, loginMember.getId());
+    }
+
+    /**
+     * 차주 계획 계산 (멤버 확인은 부르는 쪽에서 이미 했다). 다음 주 = 다음 월요일 ~ 그 주 일요일
+     * 1) 다음 주가 마감인 내 담당 미완료 업무 + 그 업무의 미완료 하위 작업 (담당자 상관없이)
+     * 2) 다음 주가 마감인 남의 미완료 업무 안에서 내가 맡은 미완료 하위 작업 + 그 업무 제목
+     */
+    private NextWeekPlanResponse buildNextWeekPlan(Long spaceId, Long memberId) {
+        LocalDate weekStart = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        LocalDate weekEnd = weekStart.plusDays(6);
+        List<Task> tasks = new ArrayList<>();
+        Map<Long, List<String>> subtaskTitles = new HashMap<>();
+
+        // 1. 내 담당 업무와 그 업무의 미완료 하위 작업
+        for (Task task : taskRepository.findOpenDueBetween(spaceId, memberId, weekStart, weekEnd)) {
+            tasks.add(task);
+            subtaskTitles.put(task.getId(), new ArrayList<>());
+        }
+        if (!tasks.isEmpty()) {
+            for (Subtask subtask : subtaskRepository.findOpenByTaskIds(subtaskTitles.keySet())) {
+                subtaskTitles.get(subtask.getTask().getId()).add(subtask.getTitle());
+            }
+        }
+
+        // 2. 남의 업무 안에서 내가 맡은 미완료 하위 작업: 업무별로 묶는다
+        for (Subtask subtask : subtaskRepository.findOpenInOthersTasks(spaceId, memberId, weekStart, weekEnd)) {
+            Task task = subtask.getTask();
+            if (!subtaskTitles.containsKey(task.getId())) {
+                tasks.add(task);
+                subtaskTitles.put(task.getId(), new ArrayList<>());
+            }
+            subtaskTitles.get(task.getId()).add(subtask.getTitle());
+        }
+
+        // 마감일 빠른 순 (급한 일이 위)
+        tasks.sort(Comparator.comparing(Task::getDueDate).thenComparing(Task::getId));
+        List<NextWeekPlanResponse.Item> items = new ArrayList<>();
+        for (Task task : tasks) {
+            items.add(new NextWeekPlanResponse.Item(task.getTitle(), subtaskTitles.get(task.getId())));
+        }
+        return new NextWeekPlanResponse(weekStart, weekEnd, items);
     }
 }

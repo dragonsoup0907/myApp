@@ -3,6 +3,7 @@ package com.inzent.taskhistory.controller.api;
 import com.inzent.taskhistory.common.LoginCheckInterceptor;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.response.ActivityResponse;
+import com.inzent.taskhistory.dto.response.NextWeekPlanResponse;
 import com.inzent.taskhistory.dto.response.SummaryResponse;
 import com.inzent.taskhistory.dto.response.WeeklyReportResponse;
 import com.inzent.taskhistory.service.SummaryService;
@@ -41,5 +42,12 @@ public class SummaryApiController {
                                              @PathVariable Long spaceId,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
         return summaryService.report(spaceId, loginMember, weekStart);
+    }
+
+    // 내 차주 계획 데이터 (멤버). 다음 주가 마감인 미완료 업무
+    @GetMapping("/next-week-plan") // 200 OK
+    public NextWeekPlanResponse nextWeekPlan(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
+                                             @PathVariable Long spaceId) {
+        return summaryService.nextWeekPlan(spaceId, loginMember);
     }
 }

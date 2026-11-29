@@ -1,4 +1,4 @@
-// 요약 탭: 맨 위 카드 4개, 상태 개요, 최근 활동, 팀 업무량, 주간보고
+// 요약 탭: 맨 위 카드 4개, 상태 개요, 최근 활동, 팀 업무량, 주간보고, 차주 계획
 const STATUS_COLORS = { WAITING: '#8993a4', IN_PROGRESS: '#4c9aff', DONE: '#36b37e' };
 
 const Summary = {
@@ -43,6 +43,11 @@ const Summary = {
                     <p class="desc">이번 주에 완료한 업무를 모아 보고서로 만듭니다.</p>
                     ${this.weeklyHtml(data.weekly)}
                 </div>
+                <div class="box">
+                    <h3>차주 계획</h3>
+                    <p class="desc">다음 주가 마감인 업무를 모아 계획으로 만듭니다.</p>
+                    ${this.planHtml(data.nextWeek)}
+                </div>
             </div>`;
 
         document.getElementById('allTasks').addEventListener('click', (e) => {
@@ -50,6 +55,7 @@ const Summary = {
             Space.openList({ status: '' });
         });
         document.getElementById('openWeekly').addEventListener('click', () => Weekly.open());
+        document.getElementById('openPlan').addEventListener('click', () => NextWeekPlan.open());
 
         // 최근 활동: 처음 20건, 끝까지 내리면 20건씩 더
         this.activities = data.activities;
@@ -104,6 +110,15 @@ const Summary = {
         return `<p><b>${shortDate(weekly.weekStart)} ~ ${shortDate(weekly.weekEnd)}</b> · 완료 ${titles.length}건</p>
             <p>${titles.length === 0 ? '<span class="muted">이번 주에 완료한 업무가 없습니다.</span>' : shown + more}</p>
             <button type="button" id="openWeekly">주간보고 작성</button>`;
+    },
+
+    planHtml(plan) {
+        const titles = plan.myPlanTitles;
+        const shown = titles.slice(0, 5).map(t => '· ' + esc(t)).join('<br>');
+        const more = titles.length > 5 ? `<br><span class="muted">외 ${titles.length - 5}건</span>` : '';
+        return `<p><b>${shortDate(plan.weekStart)} ~ ${shortDate(plan.weekEnd)}</b> · 마감 ${titles.length}건</p>
+            <p>${titles.length === 0 ? '<span class="muted">다음 주가 마감인 업무가 없습니다.</span>' : shown + more}</p>
+            <button type="button" id="openPlan">차주 계획 작성</button>`;
     },
 
     // 날짜별로 묶어서 그린다 (오늘 / 어제 / 11월 25일)
@@ -239,6 +254,51 @@ document.getElementById('includeSubtasks').addEventListener('change', () => Week
 document.getElementById('copyButton').addEventListener('click', async () => {
     if (await copyText(document.getElementById('weeklyText'))) {
         const copied = document.getElementById('copied');
+        copied.textContent = '복사했습니다.';
+        setTimeout(() => copied.textContent = '', 2000);
+    }
+});
+
+// 차주 계획 창 (내 업무): 하위 작업 포함, 복사. 주는 항상 다음 주
+const NextWeekPlan = {
+    data: null,
+
+    async open() {
+        document.getElementById('planCopied').textContent = '';
+        document.getElementById('planDialog').showModal();
+        try {
+            this.data = await api('GET', `/spaces/${SPACE_ID}/next-week-plan`);
+        } catch (err) {
+            showError(err);
+            return;
+        }
+        this.render();
+    },
+
+    // 계획 글자 만들기: "1. 제목" 아래에 남은 하위 작업을 한 줄에 하나씩 "   - 하위 작업"
+    render() {
+        const includeSubtasks = document.getElementById('planIncludeSubtasks').checked;
+        const d = this.data;
+        const lines = [`${d.weekStart} ~ ${d.weekEnd}`];
+        if (d.tasks.length === 0) {
+            lines.push('다음 주가 마감인 업무가 없습니다.');
+        }
+        d.tasks.forEach((item, i) => {
+            lines.push(`${i + 1}. ${item.title}`);
+            if (includeSubtasks) {
+                for (const subtask of item.openSubtasks) {
+                    lines.push(`   - ${subtask}`);
+                }
+            }
+        });
+        document.getElementById('planText').value = lines.join('\n');
+    }
+};
+
+document.getElementById('planIncludeSubtasks').addEventListener('change', () => NextWeekPlan.render());
+document.getElementById('planCopyButton').addEventListener('click', async () => {
+    if (await copyText(document.getElementById('planText'))) {
+        const copied = document.getElementById('planCopied');
         copied.textContent = '복사했습니다.';
         setTimeout(() => copied.textContent = '', 2000);
     }
