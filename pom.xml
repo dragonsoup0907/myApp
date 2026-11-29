@@ -18,10 +18,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- @RequestParam, @PathVariable -->
         <maven.compiler.parameters>true</maven.compiler.parameters>
-        <!-- Logback 버전 -->
-        <logback.version>1.6.8</logback.version>
-        <!-- Lombok 버전 -->
-        <lombok.version>1.18.48</lombok.version>
     </properties>
 
     <dependencyManagement>
@@ -104,12 +100,12 @@
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
-            <version>${logback.version}</version>
+            <version>1.6.8</version>
         </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-core</artifactId>
-            <version>${logback.version}</version>
+            <version>1.6.8</version>
         </dependency>
 
         <!-- 편의 -->
@@ -134,7 +130,7 @@
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
-                            <version>${lombok.version}</version>
+                            <version>1.18.48</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
