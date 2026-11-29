@@ -12,11 +12,6 @@
     .hidden { display: none !important; }
 
     /* 스페이스 탭 */
-    .space-head { position: relative; margin: 6px 0; }
-    .space-name { font-size: 20px; font-weight: bold; cursor: pointer; background: none; border: none; padding: 0; }
-    .space-menu { position: absolute; z-index: 20; background: #fff; border: 1px solid #ccc; min-width: 220px; }
-    .space-menu a { display: block; padding: 6px 10px; text-decoration: none; color: #222; }
-    .space-menu a:hover { background: #f0f4fa; }
     .tabs { border-bottom: 1px solid #ddd; margin: 8px 0 12px; }
     .tabs a { display: inline-block; padding: 8px 14px; text-decoration: none; color: #555; border-bottom: 3px solid transparent; }
     .tabs a.active { color: #0b5cad; border-bottom-color: #0b5cad; font-weight: bold; }

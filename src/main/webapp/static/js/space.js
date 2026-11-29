@@ -145,11 +145,11 @@ const Space = {
     }
 };
 
-// 스페이스 이름, 누르면 내 스페이스 목록
+// 스페이스 이름
 async function loadSpaceHead() {
     try {
         const space = await api('GET', '/spaces/' + SPACE_ID);
-        document.getElementById('spaceName').textContent = space.name + ' ▾';
+        document.getElementById('spaceName').textContent = space.name;
         document.title = space.name;
     } catch (err) {
         showError(err);
@@ -157,24 +157,11 @@ async function loadSpaceHead() {
     }
 }
 
-document.getElementById('spaceName').addEventListener('click', async () => {
-    const menu = document.getElementById('spaceMenu');
-    if (!menu.classList.contains('hidden')) {
-        menu.classList.add('hidden');
-        return;
-    }
-    const spaces = await api('GET', '/spaces');
-    menu.innerHTML = spaces.map(s => `<a href="${CTX}/spaces/${s.id}/tasks">${esc(s.name)}</a>`).join('')
-        + `<a href="${CTX}/spaces" class="muted">스페이스 목록</a>`;
-    menu.classList.remove('hidden');
-});
-
 // 탭 누르기
 document.getElementById('tabs').addEventListener('click', (e) => {
     const tab = e.target.dataset.tab;
     if (!tab) return;
     e.preventDefault();
-    document.getElementById('spaceMenu').classList.add('hidden');
     Space.showTab(tab, true);
 });
 

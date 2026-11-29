@@ -109,7 +109,7 @@ document.getElementById('newSubtaskTitle').addEventListener('keydown', (e) => {
 
 // 업무 삭제: 히스토리·하위 작업까지 영구 삭제되므로 건수를 보여 주고 확인
 async function deleteTask() {
-    const message = `이 업무를 삭제하면 업무 내용, 업무 히스토리 ${task.historyCount}건, `
+    const message = `이 업무를 삭제하면 업무 내용, 업무 히스토리 ${task.histories.length}건, `
         + `하위 작업 ${task.subtasks.length}건이 모두 삭제되며 되돌릴 수 없습니다. 삭제할까요?`;
     if (!confirm(message)) return;
     try {

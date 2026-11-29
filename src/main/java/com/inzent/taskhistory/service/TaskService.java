@@ -136,15 +136,12 @@ public class TaskService {
                                                Pageable pageable) {
         spaceAccess.requireMember(spaceId, loginMember);
 
-        // 검색어는 검색 종류에 따라 제목, 작성자, 담당자 중 한 곳에만 넣는다. 검색어가 없으면 모두 null
+        // 검색어는 검색 종류에 따라 제목 또는 담당자 중 한 곳에만 넣는다. 검색어가 없으면 둘 다 null
         String title = null;
-        String writerName = null;
         String assigneeName = null;
         String keyword = condition.keyword();
         if (keyword != null && !keyword.isBlank()) {
-            if ("WRITER".equals(condition.searchType())) {
-                writerName = keyword;
-            } else if ("ASSIGNEE".equals(condition.searchType())) {
+            if ("ASSIGNEE".equals(condition.searchType())) {
                 assigneeName = keyword;
             } else {
                 title = keyword;
@@ -159,7 +156,7 @@ public class TaskService {
 
         // 검색 후 페이지네이션
         Page<Task> tasks = taskRepository.search(spaceId, condition.status(), condition.importance(),
-                condition.epicId(), title, writerName, assigneeName, mineId, pageable);
+                condition.epicId(), title, assigneeName, mineId, pageable);
 
         // 하위 작업 건수를 한 번에 센다
         Map<Long, Long> totals = new HashMap<>();
@@ -189,11 +186,12 @@ public class TaskService {
         return PageResponse.of(content, tasks);
     }
 
-    // 바뀐 항목마다 히스토리 한 건
+    // 바뀐 항목마다 히스토리 한 건. 사유는 마감일 변경에만 받으므로 마감일 히스토리에만 붙인다
     void saveHistories(Task task, Member actor, List<FieldChange> changes, String reason) {
         for (FieldChange change : changes) {
+            String changeReason = change.field() == HistoryField.DUE_DATE ? reason : null;
             taskHistoryRepository.save(TaskHistory.updated(task, actor, change.field(),
-                    change.beforeValue(), change.afterValue(), reason));
+                    change.beforeValue(), change.afterValue(), changeReason));
         }
     }
 

@@ -12,11 +12,8 @@
 <body>
 <%@ include file="/WEB-INF/views/common/nav.jsp" %>
 
-<%-- 스페이스 이름 (누르면 다른 스페이스로) --%>
-<div class="space-head">
-    <button type="button" class="space-name" id="spaceName">스페이스 ▾</button>
-    <div class="space-menu hidden" id="spaceMenu"></div>
-</div>
+<%-- 스페이스 이름 (다른 스페이스로는 맨 위 [스페이스] 메뉴에서) --%>
+<h2 id="spaceName">스페이스</h2>
 
 <%-- 위쪽 탭: 누르면 새로고침 없이 바로 바뀐다 --%>
 <div class="tabs" id="tabs">
@@ -34,7 +31,6 @@
         |
         <select id="fSearchType" class="list-only">
             <option value="TITLE">제목</option>
-            <option value="WRITER">작성자</option>
             <option value="ASSIGNEE">담당자</option>
         </select>
         <input id="fKeyword" placeholder="검색어">

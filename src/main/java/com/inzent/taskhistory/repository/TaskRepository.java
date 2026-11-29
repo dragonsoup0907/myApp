@@ -30,13 +30,12 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     // 값이 null인 조건은 "(:값 is null or ...)"가 참이 되어 건너뜀
     // 내 업무 = 내가 업무 담당자이거나, 내가 담당자인 하위 작업이 있는 업무
     @Query(value = """
-            select t from Task t join fetch t.epic e join fetch t.writer w join fetch t.assignee a
+            select t from Task t join fetch t.epic e join fetch t.assignee a
             where t.space.id = :spaceId
               and (:status is null or t.status = :status)
               and (:importance is null or t.importance = :importance)
               and (:epicId is null or e.id = :epicId)
               and (:title is null or t.title like concat('%', :title, '%'))
-              and (:writerName is null or w.name like concat('%', :writerName, '%'))
               and (:assigneeName is null or a.name like concat('%', :assigneeName, '%'))
               and (:mineId is null or a.id = :mineId
                    or exists (select 1 from Subtask st where st.task = t and st.assignee.id = :mineId))
@@ -44,13 +43,12 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
             """,
             // join fetch가 들어간 쿼리는 건수 세기에 쓸 수 없어서 건수 쿼리를 따로 둔다
             countQuery = """
-            select count(t) from Task t join t.writer w join t.assignee a
+            select count(t) from Task t join t.assignee a
             where t.space.id = :spaceId
               and (:status is null or t.status = :status)
               and (:importance is null or t.importance = :importance)
               and (:epicId is null or t.epic.id = :epicId)
               and (:title is null or t.title like concat('%', :title, '%'))
-              and (:writerName is null or w.name like concat('%', :writerName, '%'))
               and (:assigneeName is null or a.name like concat('%', :assigneeName, '%'))
               and (:mineId is null or a.id = :mineId
                    or exists (select 1 from Subtask st where st.task = t and st.assignee.id = :mineId))
@@ -60,7 +58,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                       @Param("importance") Importance importance,
                       @Param("epicId") Long epicId,
                       @Param("title") String title,
-                      @Param("writerName") String writerName,
                       @Param("assigneeName") String assigneeName,
                       @Param("mineId") Long mineId,
                       Pageable pageable);

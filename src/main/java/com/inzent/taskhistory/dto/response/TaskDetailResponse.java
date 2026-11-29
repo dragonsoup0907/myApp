@@ -14,7 +14,7 @@ public record TaskDetailResponse(
         PersonResponse writer, PersonResponse assignee,
         Integer progress, TaskStatus status, Importance importance, LocalDate dueDate, String dDay,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime updatedAt,
-        int version, int historyCount,
+        int version,
         List<SubtaskItem> subtasks,
         List<History> histories
 ) {
@@ -59,7 +59,7 @@ public record TaskDetailResponse(
                 task.getTitle(), task.getContent(),
                 PersonResponse.of(task.getWriter(), memberIds), PersonResponse.of(task.getAssignee(), memberIds),
                 task.getProgress(), task.getStatus(), task.getImportance(), task.getDueDate(), task.dDay(today),
-                task.getUpdatedAt(), task.getVersion(), historyList.size(),
+                task.getUpdatedAt(), task.getVersion(),
                 subtaskList, historyList);
     }
 }
