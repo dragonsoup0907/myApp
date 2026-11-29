@@ -105,14 +105,16 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
             """)
     List<StatusCount> countByStatus(@Param("spaceId") Long spaceId);
 
-    // 담당자별 미완료 업무 건수
+    // 팀 업무량: 담당자별 미완료 업무 건수와 이름, 많은 순 (같으면 이름순)
+    // 이름이 같은 사람이 있을 수 있어서 번호와 이름으로 함께 묶는다
     @Query("""
-            select new com.inzent.taskhistory.repository.IdCount(t.assignee.id, count(t))
-            from Task t
+            select new com.inzent.taskhistory.repository.AssigneeCount(a.id, a.name, count(t))
+            from Task t join t.assignee a
             where t.space.id = :spaceId and t.status <> com.inzent.taskhistory.domain.TaskStatus.DONE
-            group by t.assignee.id
+            group by a.id, a.name
+            order by count(t) desc, a.name
             """)
-    List<IdCount> countOpenByAssignee(@Param("spaceId") Long spaceId);
+    List<AssigneeCount> countOpenByAssignee(@Param("spaceId") Long spaceId);
 
     long countBySpaceIdAndCreatedAtGreaterThanEqual(Long spaceId, LocalDateTime since);
 

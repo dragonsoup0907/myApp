@@ -32,7 +32,6 @@ public class SummaryService {
     private final SpaceAccess spaceAccess;
     private final TaskRepository taskRepository;
     private final TaskHistoryRepository taskHistoryRepository;
-    private final MemberRepository memberRepository;
     private final SubtaskRepository subtaskRepository;
 
     // 요약 화면 데이터 한 번에
@@ -92,31 +91,23 @@ public class SummaryService {
         return activities(spaceId, beforeId);  // 다음 20개 이력 조회
     }
 
-    // 담당자별 미완료 업무 건수와 비율, 많은 순
+    // 팀 업무량: 담당자별 미완료 업무 건수와 비율 (순서는 쿼리에서 많은 순, 같으면 이름순)
     private List<SummaryResponse.WorkloadItem> workload(Long spaceId) {
-        List<IdCount> rows = taskRepository.countOpenByAssignee(spaceId);
+        List<AssigneeCount> rows = taskRepository.countOpenByAssignee(spaceId);
+
+        // 비율을 구하려고 전체 미완료 업무 수를 더한다 (업무가 없으면 아래 반복이 돌지 않아 0으로 나누지 않는다)
         long total = 0;
-        List<Long> memberIds = new ArrayList<>();
-        for (IdCount row : rows) {
+        for (AssigneeCount row : rows) {
             total += row.count();
-            memberIds.add(row.id());
         }
 
-        // 이름은 한 번에 조회
-        Map<Long, String> names = new HashMap<>();
-        for (Member member : memberRepository.findAllById(memberIds)) {
-            names.put(member.getId(), member.getName());
-        }
+        // 나간 담당자는 "(나감)" 표시
         Set<Long> current = spaceAccess.memberIds(spaceId);
-
         List<SummaryResponse.WorkloadItem> result = new ArrayList<>();
-        for (IdCount row : rows) {
+        for (AssigneeCount row : rows) {
             int percent = (int) Math.round(row.count() * 100.0 / total);
-            result.add(new SummaryResponse.WorkloadItem(names.get(row.id()),
-                    !current.contains(row.id()), row.count(), percent));
+            result.add(new SummaryResponse.WorkloadItem(row.name(), !current.contains(row.id()), row.count(), percent));
         }
-        result.sort(Comparator.comparingLong(SummaryResponse.WorkloadItem::count).reversed()
-                .thenComparing(SummaryResponse.WorkloadItem::name));
         return result;
     }
 
