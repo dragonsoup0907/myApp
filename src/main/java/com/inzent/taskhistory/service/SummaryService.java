@@ -125,7 +125,8 @@ public class SummaryService {
     /**
      * 내 주간보고 데이터. weekStart는 월요일(없으면 이번 주)
      * 1) 내가 담당자인 업무 중 그 주에 마지막으로 완료된 업무 + 그 업무의 완료한 하위 작업
-     * 2) 남의 업무 안에서 그 주에 완료한 내 하위 작업 + 그 업무 제목
+     * 2) 아직 완료 안 된 내 업무에서 그 주에 완료한 하위 작업 (담당자 상관없이) + 그 업무 제목
+     * 3) 남의 업무 안에서 그 주에 완료한 내 하위 작업 + 그 업무 제목
      */
     @Transactional(readOnly = true)
     public WeeklyReportResponse report(Long spaceId, Member loginMember, LocalDate weekStart) {
@@ -175,11 +176,12 @@ public class SummaryService {
                     doneSubtaskTitles.getOrDefault(task.getId(), new ArrayList<>()))));
         }
 
-        // 2. 남의 업무 안에서 그 주에 완료한 내 하위 작업: 업무별로 묶는다
+        // 2. 1번에 없는 업무에서 그 주에 완료한 하위 작업: 업무별로 묶는다
+        //    (아직 완료 안 된 내 업무는 하위 작업 담당자 상관없이, 남의 업무는 내가 맡은 하위 작업만)
         Map<Long, List<Subtask>> groups = new LinkedHashMap<>();
         for (Subtask subtask : subtaskRepository.findDoneBetween(spaceId, memberId, from, to)) {
-            // 내가 담당자인 업무의 하위 작업은 1번(업무 완료)에서만 다룬다
-            if (subtask.getTask().getAssignee().getId().equals(memberId)) {
+            // 그 주에 완료된 내 업무는 1번에서 하위 작업까지 다뤘다
+            if (doneTasks.containsKey(subtask.getTask().getId())) {
                 continue;
             }
             groups.computeIfAbsent(subtask.getTask().getId(), id -> new ArrayList<>()).add(subtask);

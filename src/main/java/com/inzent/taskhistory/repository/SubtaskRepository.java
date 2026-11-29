@@ -60,15 +60,15 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
     List<Subtask> findOpenInOthersTasks(@Param("spaceId") Long spaceId, @Param("assigneeId") Long assigneeId,
                                         @Param("from") LocalDate from, @Param("to") LocalDate to);
 
-    // 기간 안에 내가 완료한 하위 작업과 그 업무 (주간보고)
+    // 기간 안에 완료한 하위 작업과 그 업무 (주간보고): 내가 맡은 하위 작업, 또는 내가 담당자인 업무의 하위 작업
     @Query("""
-            select s from Subtask s join fetch s.task t join fetch t.assignee join fetch s.assignee a
+            select s from Subtask s join fetch s.task t join fetch t.assignee ta join fetch s.assignee a
             where t.space.id = :spaceId and s.done = true
               and s.doneAt >= :from and s.doneAt < :to
-              and a.id = :assigneeId
+              and (a.id = :memberId or ta.id = :memberId)
             order by s.id
             """)
-    List<Subtask> findDoneBetween(@Param("spaceId") Long spaceId, @Param("assigneeId") Long assigneeId,
+    List<Subtask> findDoneBetween(@Param("spaceId") Long spaceId, @Param("memberId") Long memberId,
                                   @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @Query("select count(s) from Subtask s where s.task.space.id = :spaceId")
