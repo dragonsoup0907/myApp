@@ -25,7 +25,7 @@ public class BoardService {
     private final TaskRepository taskRepository;
     private final TaskService taskService;
 
-    // 보드: 칸 3개(대기중 → 진행중 → 완료), 칸 안은 중요도 → 마감일 → 최근 수정 순
+    // 보드: 칸 3개(대기중 → 진행중 → 완료), 칸 안은 마감일 → 중요도 → 최근 수정 순
     @Transactional(readOnly = true) // 조회만 하므로 변경 감지를 하지 않아 가볍다
     public BoardResponse board(Long spaceId, Member loginMember, BoardSearchCondition condition) {
         spaceAccess.requireMember(spaceId, loginMember);
@@ -54,19 +54,16 @@ public class BoardService {
         taskService.countSubtasks(tasks, totals, dones);
         Set<Long> memberIds = spaceAccess.memberIds(spaceId);
 
-        // 상태별로 칸에 나눠 담는다
-        Map<TaskStatus, List<BoardResponse.Card>> cards = new EnumMap<>(TaskStatus.class);
+        // 진행 상태별(대기중, 진행중, 완료) 칸. 업무가 없는 칸도 보여야 해서 세 칸을 미리 만든다
+        Map<TaskStatus, List<BoardResponse.Card>> columns = new EnumMap<>(TaskStatus.class);
         for (TaskStatus status : TaskStatus.values()) {
-            cards.put(status, new ArrayList<>());
-        }
-        for (Task task : tasks) {
-            cards.get(task.getStatus()).add(BoardResponse.Card.of(task, dones.getOrDefault(task.getId(), 0L),
-                    totals.getOrDefault(task.getId(), 0L), memberIds, today));
+            columns.put(status, new ArrayList<>());
         }
 
-        List<BoardResponse.Column> columns = new ArrayList<>();
-        for (TaskStatus status : TaskStatus.values()) {
-            columns.add(new BoardResponse.Column(status, cards.get(status)));
+        // 조회한 업무를 카드로 만들어 자기 상태 칸에 담는다 (정렬한 순서 그대로)
+        for (Task task : tasks) {
+            columns.get(task.getStatus()).add(BoardResponse.Card.of(task, dones.getOrDefault(task.getId(), 0L),
+                    totals.getOrDefault(task.getId(), 0L), memberIds, today));
         }
         return new BoardResponse(columns);
     }

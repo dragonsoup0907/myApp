@@ -7,12 +7,10 @@ import com.inzent.taskhistory.domain.TaskStatus;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
-// 보드: 칸 3개(대기중, 진행중, 완료). 칸 = 상태
-public record BoardResponse(List<Column> columns) {
-
-    public record Column(TaskStatus column, List<Card> cards) {
-    }
+// 보드: 칸 3개(대기중, 진행중, 완료). 상태를 키로 그 칸의 카드 목록 (칸 순서는 화면이 정한다)
+public record BoardResponse(Map<TaskStatus, List<Card>> columns) {
 
     public record Card(
             Long id, String title, TaskStatus status, Integer progress,

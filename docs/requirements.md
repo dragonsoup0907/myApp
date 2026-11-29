@@ -552,23 +552,22 @@ webapp
 파라미터: `epicId`, `importance`, `keyword`, `mine`(boolean) — 모두 선택
 ```json
 {
-  "columns": [
-    {
-      "column": "IN_PROGRESS",
-      "cards": [
-        {
-          "id": 12, "title": "배치 개선", "status": "IN_PROGRESS", "progress": 40,
-          "subtaskDone": 2, "subtaskTotal": 5,
-          "importance": "HIGH", "epic": { "id": 2, "name": "검색 개편" },
-          "assignee": { "id": 3, "name": "홍길동", "left": false },
-          "dueDate": "2026-12-01", "dDay": "D-3", "version": 4
-        }
-      ]
-    }
-  ]
+  "columns": {
+    "WAITING": [],
+    "IN_PROGRESS": [
+      {
+        "id": 12, "title": "배치 개선", "status": "IN_PROGRESS", "progress": 40,
+        "subtaskDone": 2, "subtaskTotal": 5,
+        "importance": "HIGH", "epic": { "id": 2, "name": "검색 개편" },
+        "assignee": { "id": 3, "name": "홍길동", "left": false },
+        "dueDate": "2026-12-01", "dDay": "D-3", "version": 4
+      }
+    ],
+    "DONE": []
+  }
 }
 ```
-- `columns`는 항상 3개(`WAITING`, `IN_PROGRESS`, `DONE` 순). 칸 = 상태.
+- `columns`는 상태를 키로 한 칸별 카드 목록. 업무가 없는 칸도 빈 목록으로 항상 3개. 칸 순서는 화면이 정한다(대기 → 진행 중 → 완료).
 - 페이지를 나누지 않는다.
 
 ### 6.6 `GET /api/spaces/{spaceId}/summary`

@@ -23,10 +23,16 @@ const Board = {
     render() {
         if (!this.data) return;
         const box = document.getElementById('boardView');
-        let html = '<div class="board">' + this.data.columns.map(column => `<div class="column" data-status="${column.column}">
-                <h4>${COLUMN_NAMES[column.column]} <span class="muted">${column.cards.length}</span></h4>
-                ${column.cards.length === 0 ? '<p class="muted">업무가 없습니다.</p>' : column.cards.map(c => this.cardHtml(c)).join('')}
-            </div>`).join('') + '</div>';
+        // 칸 순서는 COLUMN_NAMES에 적은 순서 (대기 → 진행 중 → 완료)
+        let html = '<div class="board">';
+        for (const status of Object.keys(COLUMN_NAMES)) {
+            const cards = this.data.columns[status];
+            html += `<div class="column" data-status="${status}">
+                <h4>${COLUMN_NAMES[status]} <span class="muted">${cards.length}</span></h4>
+                ${cards.length === 0 ? '<p class="muted">업무가 없습니다.</p>' : cards.map(c => this.cardHtml(c)).join('')}
+            </div>`;
+        }
+        html += '</div>';
         html += `<p class="muted">완료 칸은 최근 14일 안에 수정된 업무만 보여 줍니다.
                  <a href="#" id="olderDone">그 이전 업무는 목록에서 확인</a></p>`;
         box.innerHTML = html;
