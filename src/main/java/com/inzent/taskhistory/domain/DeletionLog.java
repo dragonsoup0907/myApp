@@ -30,10 +30,6 @@ public class DeletionLog {
     @Column(nullable = false, length = 200)
     private String title;
 
-    // 업무를 지웠을 때만 값이 있다
-    @Column(length = 100)
-    private String epicName;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "deleted_by", nullable = false)
     private Member deletedBy;
@@ -42,20 +38,19 @@ public class DeletionLog {
     @Column(nullable = false, updatable = false)
     private LocalDateTime deletedAt;
 
-    private DeletionLog(Space space, DeletionTarget targetType, String title, String epicName, Member deletedBy) {
+    private DeletionLog(Space space, DeletionTarget targetType, String title, Member deletedBy) {
         this.space = space;
         this.targetType = targetType;
         this.title = title;
-        this.epicName = epicName;
         this.deletedBy = deletedBy;
     }
 
     // 업무 삭제 기록, 에픽 삭제 기록을 이름으로 구분해서 만든다
     public static DeletionLog task(Task task, Member deletedBy) {
-        return new DeletionLog(task.getSpace(), DeletionTarget.TASK, task.getTitle(), task.getEpic().getName(), deletedBy);
+        return new DeletionLog(task.getSpace(), DeletionTarget.TASK, task.getTitle(), deletedBy);
     }
 
     public static DeletionLog epic(Epic epic, Member deletedBy) {
-        return new DeletionLog(epic.getSpace(), DeletionTarget.EPIC, epic.getName(), null, deletedBy);
+        return new DeletionLog(epic.getSpace(), DeletionTarget.EPIC, epic.getName(), deletedBy);
     }
 }

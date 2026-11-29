@@ -272,7 +272,7 @@ webapp
 | FR-TSK-15 | 담당자가 스페이스에서 나가면 담당자는 그대로 두고 이름 옆에 "(나감)"을 표시한다. 멤버 누구나 담당자를 다른 멤버로 바꿀 수 있다. 나간 사람을 새로 담당자로 고를 수는 없다. | M |
 | FR-TSK-08 | 삭제는 **영구 삭제**다. 업무, 하위 작업, 히스토리를 한 트랜잭션에서 모두 지운다. 소프트 삭제(`deleted_at`)는 없앤다. 업무 상태와 상관없이 삭제할 수 있다. | M |
 | FR-TSK-09 | 삭제 버튼을 누르면 경고 확인창을 띄운다: "이 업무를 삭제하면 업무 내용, 업무 히스토리 N건, 하위 작업 N건이 모두 삭제되며 되돌릴 수 없습니다. 삭제할까요?" (N은 현재 건수). 확인해야만 삭제 요청을 보낸다. | M |
-| FR-TSK-10 | **삭제 기록**: 업무를 지우면 `deletion_logs`에 스페이스, 종류(업무), 제목, 에픽 이름, 지운 사람, 지운 시각을 남긴다. 요약의 최근 활동에 "홍길동님이 [배치 개선] 업무를 삭제했습니다"로 보여 준다(링크 없음). 서버 로그에도 한 줄 남긴다. | M |
+| FR-TSK-10 | **삭제 기록**: 업무를 지우면 `deletion_logs`에 스페이스, 종류(업무), 제목, 지운 사람, 지운 시각을 남긴다. 요약의 최근 활동에 "홍길동님이 [배치 개선] 업무를 삭제했습니다"로 보여 준다(링크 없음). 서버 로그에도 한 줄 남긴다. | M |
 | FR-TSK-16 | **동시 수정 막기**: 업무에 버전 번호(`version`)를 둔다(JPA `@Version`). 업무 수정·보드 이동 요청은 화면이 받은 `version`을 함께 보내고, 그 사이 다른 사람이 먼저 바꿨으면 409 `TASK_CONFLICT`("다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하세요.")를 돌려준다. 화면은 메시지를 보여 주고 최신 내용을 다시 불러온다. 하위 작업 변경이 정확히 같은 순간에 겹쳐 생기는 낙관적 잠금 예외도 같은 오류로 돌려준다. | M |
 | FR-TSK-11 | 업무 상태는 대기중·진행중·완료 3개다. 진행하다 접는 업무는 **완료**로 처리한다(별도 취소 상태 없음). | M |
 | FR-TSK-05 | 업무 목록에 [내 업무] 필터를 추가한다. **내 업무** = 내가 업무 담당자이거나, 내가 담당자인 하위 작업이 있는 업무. | S |
@@ -472,7 +472,7 @@ webapp
 | 메서드 · 주소 | 권한 | 변경 |
 |---|---|---|
 | `POST /api/members` | 비회원 | 본문 `{ name, email, password }` (사원번호·팀 제거) |
-| `POST /api/auth/login` | 비회원 | 본문 `{ email, password }` |
+| `POST /api/auth/login` | 비회원 | 본문 `{ email, password }` → 204 (본문 없음, 세션에 회원 번호 저장) |
 | `PATCH /api/members/me` | 회원 | 본문 `{ name?, email?, currentPassword? }` — 이메일을 보내면 `currentPassword` 필수 |
 | `GET /api/members/me` | 회원 | 응답에서 `employeeNo`, `team`, `isAdmin` 제거 |
 | `POST /api/auth/logout`, `PATCH /api/members/me/password` | 회원 | 변경 없음 |
@@ -787,7 +787,7 @@ webapp
 | domain | `SpaceMember` | 스페이스·회원(`ManyToOne` LAZY), `joinedAt` |
 | domain | `Subtask` | 업무·담당자(`ManyToOne` LAZY), 제목, 내용, 완료 여부, `doneAt`, `createdAt`. `assign(member)`, `changeContent()` |
 | domain | `Epic` | 스페이스(`ManyToOne` LAZY), 이름, 설명, `createdAt`. `update(name, description)` |
-| domain | `DeletionLog`, `DeletionTarget`(enum `TASK`, `EPIC`) | 스페이스, 종류, 제목, 에픽 이름, 지운 사람, `deletedAt`. 수정 없음 |
+| domain | `DeletionLog`, `DeletionTarget`(enum `TASK`, `EPIC`) | 스페이스, 종류, 제목, 지운 사람, `deletedAt`. 수정 없음 |
 | repository | `SpaceRepository`, `SpaceMemberRepository`, `SubtaskRepository`, `EpicRepository`, `DeletionLogRepository` | |
 | service | `SpaceService` | 만들기·초대·내보내기·나가기·주인 넘기기·영구 삭제(삭제 기록 → 하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순) |
 | service | `EpicService` | 등록·검색·수정·삭제(업무 있으면 막음, 삭제 기록) |

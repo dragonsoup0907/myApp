@@ -124,7 +124,6 @@ CREATE TABLE `deletion_logs` (
   `space_id` bigint NOT NULL COMMENT '스페이스',
   `target_type` enum('TASK','EPIC') NOT NULL COMMENT '지운 대상 종류',
   `title` varchar(200) NOT NULL COMMENT '지운 업무 제목 또는 에픽 이름',
-  `epic_name` varchar(100) DEFAULT NULL COMMENT '업무가 속했던 에픽 (업무일 때만)',
   `deleted_by` bigint NOT NULL COMMENT '지운 사람',
   `deleted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '지운 시각',
   PRIMARY KEY (`id`),

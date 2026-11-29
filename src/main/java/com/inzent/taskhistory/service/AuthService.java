@@ -5,7 +5,6 @@ import com.inzent.taskhistory.common.EmailNormalizer;
 import com.inzent.taskhistory.common.ErrorCode;
 import com.inzent.taskhistory.domain.Member;
 import com.inzent.taskhistory.dto.request.LoginRequest;
-import com.inzent.taskhistory.dto.response.LoginResponse;
 import com.inzent.taskhistory.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,9 +20,9 @@ public class AuthService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // 로그인
+    // 로그인. 성공하면 회원 번호를 돌려준다 (컨트롤러가 세션에 넣는다)
     @Transactional(noRollbackFor = BusinessException.class) // 로그인 실패해도 실패 횟수와 잠금 시각은 저장해야 하므로 BusinessException은 롤백하지 않음
-    public LoginResponse login(LoginRequest request) {
+    public Long login(LoginRequest request) {
         // 이메일로 회원 찾기 (대소문자 무시)
         Member member = memberRepository.findByEmail(EmailNormalizer.normalize(request.email())).orElse(null);
 
@@ -54,6 +53,6 @@ public class AuthService {
 
         // 실패 기록 지우기
         member.clearLoginFailure();
-        return LoginResponse.from(member);
+        return member.getId();
     }
 }
