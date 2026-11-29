@@ -5,12 +5,12 @@ import com.inzent.taskhistory.domain.TaskStatus;
 import java.time.LocalDate;
 import java.util.List;
 
-// 요약 화면 한 번에 그릴 데이터
+// 요약 화면 한 번에 그릴 데이터 (화면의 카드 순서대로)
 public record SummaryResponse(
         Recent recent,
         List<StatusItem> statusCounts,
-        List<WorkloadItem> workload,
         List<ActivityResponse> activities,
+        List<WorkloadItem> workload,
         Weekly weekly,
         NextWeek nextWeek
 ) {

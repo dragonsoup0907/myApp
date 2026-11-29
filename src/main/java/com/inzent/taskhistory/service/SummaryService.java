@@ -43,8 +43,8 @@ public class SummaryService {
         return new SummaryResponse(
                 recentCard(spaceId),                          // 1. 맨 위 카드 4개
                 statusCard(spaceId),                          // 2. 상태 개요
-                workloadCard(spaceId),                        // 3. 팀 업무량
-                activities(spaceId, null),                    // 4. 최근 활동 (처음 20건)
+                activities(spaceId, null),                    // 3. 최근 활동 (처음 20건)
+                workloadCard(spaceId),                        // 4. 팀 업무량
                 weeklyCard(spaceId, loginMember.getId()),     // 5. 주간보고
                 nextWeekCard(spaceId, loginMember.getId()));  // 6. 차주 계획
     }
@@ -74,7 +74,23 @@ public class SummaryService {
         return result;
     }
 
-    // 3. 팀 업무량: 담당자별 미완료 업무 건수와 비율 (순서는 쿼리에서 많은 순, 같으면 이름순)
+    // 3. 최근 활동: 히스토리 최신순 20건. beforeId가 있으면 그보다 오래된 20건 (더 불러오기)
+    private List<ActivityResponse> activities(Long spaceId, Long beforeId) {
+        List<ActivityResponse> result = new ArrayList<>();
+        for (TaskHistory history : taskHistoryRepository.findRecent(spaceId, beforeId, PageRequest.of(0, ACTIVITY_SIZE))) {
+            result.add(ActivityResponse.from(history));
+        }
+        return result;
+    }
+
+    // 3. 최근 활동 더 불러오기 (스크롤해서 끝에 닿으면)
+    @Transactional(readOnly = true)
+    public List<ActivityResponse> moreActivities(Long spaceId, Member loginMember, Long beforeId) {
+        spaceAccess.requireMember(spaceId, loginMember); // 스페이스 멤버인지 확인
+        return activities(spaceId, beforeId);  // 다음 20개 이력 조회
+    }
+
+    // 4. 팀 업무량: 담당자별 미완료 업무 건수와 비율 (순서는 쿼리에서 많은 순, 같으면 이름순)
     private List<SummaryResponse.WorkloadItem> workloadCard(Long spaceId) {
         List<AssigneeCount> rows = taskRepository.countOpenByAssignee(spaceId);
 
@@ -104,33 +120,7 @@ public class SummaryService {
         return new SummaryResponse.Weekly(report.weekStart(), report.weekEnd(), titles);
     }
 
-    // 6. 차주 계획 카드: 다음 주 내 계획의 업무 제목만 (전체는 [차주 계획 작성]을 누르면 nextWeekPlan으로 따로 부른다)
-    private SummaryResponse.NextWeek nextWeekCard(Long spaceId, Long memberId) {
-        NextWeekPlanResponse plan = buildNextWeekPlan(spaceId, memberId);
-        List<String> titles = new ArrayList<>();
-        for (NextWeekPlanResponse.Item item : plan.tasks()) {
-            titles.add(item.title());
-        }
-        return new SummaryResponse.NextWeek(plan.weekStart(), plan.weekEnd(), titles);
-    }
-
-    // 최근 활동 더 불러오기
-    @Transactional(readOnly = true)
-    public List<ActivityResponse> moreActivities(Long spaceId, Member loginMember, Long beforeId) {
-        spaceAccess.requireMember(spaceId, loginMember); // 스페이스 멤버인지 확인
-        return activities(spaceId, beforeId);  // 다음 20개 이력 조회
-    }
-
-    // 4. 최근 활동: 히스토리 최신순 20건. beforeId가 있으면 그보다 오래된 20건 (더 불러오기)
-    private List<ActivityResponse> activities(Long spaceId, Long beforeId) {
-        List<ActivityResponse> result = new ArrayList<>();
-        for (TaskHistory history : taskHistoryRepository.findRecent(spaceId, beforeId, PageRequest.of(0, ACTIVITY_SIZE))) {
-            result.add(ActivityResponse.from(history));
-        }
-        return result;
-    }
-
-    // 내 주간보고 데이터 (주간보고 창). weekStart는 보고할 주의 월요일, 없으면 이번 주
+    // 5. 내 주간보고 데이터 (주간보고 창). weekStart는 보고할 주의 월요일, 없으면 이번 주
     @Transactional(readOnly = true)
     public WeeklyReportResponse report(Long spaceId, Member loginMember, LocalDate weekStart) {
         spaceAccess.requireMember(spaceId, loginMember);
@@ -196,7 +186,17 @@ public class SummaryService {
         return new WeeklyReportResponse(weekStart, weekStart.plusDays(6), items);
     }
 
-    // 내 차주 계획 데이터 (차주 계획 창)
+    // 6. 차주 계획 카드: 다음 주 내 계획의 업무 제목만 (전체는 [차주 계획 작성]을 누르면 nextWeekPlan으로 따로 부른다)
+    private SummaryResponse.NextWeek nextWeekCard(Long spaceId, Long memberId) {
+        NextWeekPlanResponse plan = buildNextWeekPlan(spaceId, memberId);
+        List<String> titles = new ArrayList<>();
+        for (NextWeekPlanResponse.Item item : plan.tasks()) {
+            titles.add(item.title());
+        }
+        return new SummaryResponse.NextWeek(plan.weekStart(), plan.weekEnd(), titles);
+    }
+
+    // 6. 내 차주 계획 데이터 (차주 계획 창)
     @Transactional(readOnly = true)
     public NextWeekPlanResponse nextWeekPlan(Long spaceId, Member loginMember) {
         spaceAccess.requireMember(spaceId, loginMember);
