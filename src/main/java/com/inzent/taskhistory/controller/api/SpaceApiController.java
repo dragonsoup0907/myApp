@@ -32,7 +32,7 @@ public class SpaceApiController {
 
     // 스페이스 만들기 (회원)
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED) // 204 NO_CONTENT
+    @ResponseStatus(HttpStatus.CREATED) // 201 CREATED
     public IdResponse create(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                              @Valid @RequestBody SpaceNameRequest request) {
         return new IdResponse(spaceService.create(loginMember, request.name()));

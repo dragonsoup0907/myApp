@@ -22,7 +22,7 @@ public class MemberApiController {
 
     // 회원가입 (비회원)
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED) // 204 NO_CONTENT
+    @ResponseStatus(HttpStatus.CREATED) // 201 CREATED
     public IdResponse signup(@Valid @RequestBody SignupRequest request) {
         return new IdResponse(memberService.signup(request));
     }

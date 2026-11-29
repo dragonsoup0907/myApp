@@ -9,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.*;
 
 @Configuration
 @EnableWebMvc // Spring MVC
-@ComponentScan(basePackages = {"com.inzent.taskhistory.controller", "com.inzent.taskhistory.common"}) // Bean을 찾을 곳 (DispatcherServlet,LoginCheckInterceptor,GlobalExceptionHandler)
+@ComponentScan(basePackages = {"com.inzent.taskhistory.controller", "com.inzent.taskhistory.common"}) // Bean을 찾을 곳 (컨트롤러, LoginCheckInterceptor, GlobalExceptionHandler)
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
     private final LoginCheckInterceptor loginCheckInterceptor;
