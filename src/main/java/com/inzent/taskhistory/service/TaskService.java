@@ -29,7 +29,6 @@ public class TaskService {
     private final TaskHistoryRepository taskHistoryRepository;
     private final SubtaskRepository subtaskRepository;
     private final EpicRepository epicRepository;
-    private final MemberRepository memberRepository;
 
     // 업무 등록 (하위 작업을 함께 등록할 수 있다)
     @Transactional
@@ -40,7 +39,7 @@ public class TaskService {
         }
         Space space = spaceAccess.requireMember(spaceId, loginMember);
         Epic epic = findEpicInSpace(request.epicId(), spaceId);
-        Member writer = findMember(loginMember.getId());
+        Member writer = loginMember;
 
         // 담당자를 고르지 않으면 작성자
         Member assignee = writer;
@@ -54,8 +53,7 @@ public class TaskService {
         taskHistoryRepository.save(TaskHistory.created(task, writer));
 
         // 하위 작업 등록 (담당자를 고르지 않으면 작성자)
-        int subtaskCount = 0;
-        if (request.subtasks() != null) {
+        if (request.subtasks() != null && !request.subtasks().isEmpty()) {
             for (TaskCreateRequest.SubtaskItem item : request.subtasks()) {
                 Member subtaskAssignee = writer;
                 if (item.assigneeId() != null) {
@@ -64,13 +62,10 @@ public class TaskService {
                 subtaskRepository.save(new Subtask(task, subtaskAssignee, item.title()));
                 taskHistoryRepository.save(TaskHistory.updated(task, writer, HistoryField.SUBTASK_ADD,
                         null, item.title(), null));
-                subtaskCount++;
             }
-        }
 
-        // 하위 작업이 있으면 진행도 0%부터 (등록 시점이라 히스토리는 남기지 않는다)
-        if (subtaskCount > 0) {
-            task.applySubtaskChange(SubtaskChange.ADDED, subtaskCount, 0);
+            // 하위 작업이 있으면 진행도 0%부터 (등록 시점이라 히스토리는 남기지 않는다)
+            task.applySubtaskChange(SubtaskChange.ADDED, request.subtasks().size(), 0);
         }
         return task.getId();
     }
@@ -111,7 +106,7 @@ public class TaskService {
         int done = (int) subtaskRepository.countByTaskIdAndDone(taskId, true);
         List<FieldChange> changes = task.update(request.title(), request.content(), request.importance(),
                 request.dueDate(), request.status(), epic, assignee, request.reason(), total, done);
-        saveHistories(task, findMember(loginMember.getId()), changes, request.reason());
+        saveHistories(task, loginMember, changes, request.reason());
 
         // 버전·수정일을 반영한 값을 돌려주기 위해 먼저 DB에 쓴다
         taskRepository.flush();
@@ -227,16 +222,6 @@ public class TaskService {
         for (IdCount row : subtaskRepository.countDoneByTaskIds(taskIds)) {
             dones.put(row.id(), row.count());
         }
-    }
-
-    // 회원 조회 (하위 작업 서비스에서도 쓴다)
-    Member findMember(Long memberId) {
-        Member member = memberRepository.findById(memberId).orElse(null);
-        // 없는 회원인 경우
-        if (member == null) {
-            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
-        }
-        return member;
     }
 
     // 같은 스페이스의 에픽만 고를 수 있다

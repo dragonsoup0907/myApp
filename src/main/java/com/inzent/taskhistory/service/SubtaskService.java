@@ -49,7 +49,7 @@ public class SubtaskService {
 
         // 그 업무가 있는 스페이스의 멤버인지 확인
         spaceAccess.requireMember(spaceId, loginMember);
-        Member actor = taskService.findMember(loginMember.getId());
+        Member actor = loginMember; // 히스토리에 남길 변경자 = 지금 로그인한 사람
         
         // 담당자 처리 
         Member assignee = actor;
@@ -78,7 +78,7 @@ public class SubtaskService {
 
         // 그 스페이스의 멤버인지 확인
         spaceAccess.requireMember(spaceId, loginMember);
-        Member actor = taskService.findMember(loginMember.getId());
+        Member actor = loginMember; // 히스토리에 남길 변경자 = 지금 로그인한 사람
 
         // 하위작업 데이터 조회
         Subtask subtask = findSubtask(subtaskId, taskId);

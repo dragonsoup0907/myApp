@@ -59,7 +59,7 @@ public class SpaceService {
     // 스페이스 만들기: 만든 사람이 주인이자 첫 멤버. 에픽은 업무를 등록할 때 선택창에서 만든다
     @Transactional
     public Long create(Member loginMember, String name) {
-        Member owner = findMember(loginMember.getId());
+        Member owner = loginMember;
         Space space = spaceRepository.save(new Space(name, owner));
         spaceMemberRepository.save(new SpaceMember(space, owner));
         return space.getId();
@@ -179,14 +179,5 @@ public class SpaceService {
             throw new BusinessException(ErrorCode.NOT_SPACE_MEMBER);
         }
         return spaceMember;
-    }
-
-    // 회원 조회
-    private Member findMember(Long memberId) {
-        Member member = memberRepository.findById(memberId).orElse(null);
-        if (member == null) {
-            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
-        }
-        return member;
     }
 }
