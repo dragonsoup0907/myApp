@@ -24,7 +24,8 @@ public record TaskDetailResponse(
     }
 
     public record SubtaskItem(Long id, String title, boolean done, PersonResponse assignee) {
-        static SubtaskItem of(Subtask s, Collection<Long> memberIds) {
+        // 이 DTO 안(TaskDetailResponse.of)에서만 쓰는 변환이라 private
+        private static SubtaskItem of(Subtask s, Collection<Long> memberIds) {
             return new SubtaskItem(s.getId(), s.getTitle(), s.isDone(), PersonResponse.of(s.getAssignee(), memberIds));
         }
     }
@@ -34,7 +35,8 @@ public record TaskDetailResponse(
             String beforeValue, String afterValue, String reason, String actorName,
             @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime createdAt
     ) {
-        static History from(TaskHistory h) {
+        // 이 DTO 안(TaskDetailResponse.of)에서만 쓰는 변환이라 private
+        private static History from(TaskHistory h) {
             return new History(h.getId(), h.getAction(), h.getField(), h.getBeforeValue(), h.getAfterValue(),
                     h.getReason(), h.getActor().getName(), h.getCreatedAt());
         }
