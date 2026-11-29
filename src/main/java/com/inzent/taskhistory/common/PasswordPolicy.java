@@ -2,7 +2,7 @@ package com.inzent.taskhistory.common;
 
 // 회원가입, 비밀번호 수정 둘다 사용하기에 따로 뺌
 // 비밀번호 규칙: 8~72자, 영문·숫자·특수문자를 각각 하나 이상 포함. 72자 제한은 bcrypt의 입력 한도
-public final class PasswordPolicy {
+public class PasswordPolicy {
 
     // 길이
     public static final int MIN_LENGTH = 8;
@@ -20,6 +20,4 @@ public final class PasswordPolicy {
     // 특수문자 포함: 영문도 숫자도 아닌 글자
     public static final String SPECIAL_REGEX = ".*[^A-Za-z0-9].*";
     public static final String SPECIAL_MESSAGE = "비밀번호에 특수문자가 하나 이상 있어야 합니다.";
-
-    private PasswordPolicy() {}
 }

@@ -1,7 +1,7 @@
 package com.inzent.taskhistory.common;
 
 // 이메일은 앞뒤 공백을 지우고 소문자로 저장·비교한다 (Hong@a.com과 hong@a.com은 같은 이메일)
-public final class EmailNormalizer {
+public class EmailNormalizer {
 
     public static String normalize(String email) {
         if (email == null) {
@@ -9,6 +9,4 @@ public final class EmailNormalizer {
         }
         return email.trim().toLowerCase();
     }
-
-    private EmailNormalizer() {}
 }
