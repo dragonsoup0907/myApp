@@ -233,7 +233,7 @@ A. 값이 비면 그 조건을 건너뛴다. 필터가 많아도 쿼리 하나�
 **Q. 하위 작업 건수를 `group by`로 한 번에 세는 이유는?**
 A. 업무마다 세면 쿼리가 업무 수만큼 나간다. (`TaskService.countSubtasks`)
 
-**Q. `IdCount`, `StatusCount`, `TaskTime` record는?**
+**Q. `IdCount`, `StatusCount`, `AssigneeCount`, `TaskTitle` record는?**
 A. `group by` 결과를 `Object[]` 대신 이름 있는 값으로 받으려고.
 
 **Q. 보드 정렬을 DB가 아니라 자바에서 하는 이유는?**

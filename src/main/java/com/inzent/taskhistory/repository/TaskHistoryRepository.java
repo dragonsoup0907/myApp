@@ -33,17 +33,20 @@ public interface TaskHistoryRepository extends JpaRepository<TaskHistory, Long> 
             """)
     long countCompletedSince(@Param("spaceId") Long spaceId, @Param("since") LocalDateTime since);
 
-    // 업무별 마지막으로 완료로 바뀐 시각이 기간 안인 것 (주간보고)
+    // 주간보고: 그 주에 완료한 내 업무, 완료한 순서대로
+    // 지금도 완료 상태이고, 마지막으로 완료로 바뀐 시각이 그 주 안인 업무 (완료했다가 다시 돌린 업무는 빠진다)
     @Query("""
-            select new com.inzent.taskhistory.repository.TaskTime(h.task.id, max(h.createdAt))
-            from TaskHistory h
-            where h.task.space.id = :spaceId
+            select new com.inzent.taskhistory.repository.TaskTitle(t.id, t.title)
+            from TaskHistory h join h.task t
+            where t.space.id = :spaceId and t.assignee.id = :memberId
+              and t.status = com.inzent.taskhistory.domain.TaskStatus.DONE
               and h.field = com.inzent.taskhistory.domain.HistoryField.STATUS and h.afterValue = 'DONE'
-            group by h.task.id
+            group by t.id, t.title
             having max(h.createdAt) >= :from and max(h.createdAt) < :to
+            order by max(h.createdAt)
             """)
-    List<TaskTime> findLastCompletedBetween(@Param("spaceId") Long spaceId,
-                                            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    List<TaskTitle> findMyCompletedBetween(@Param("spaceId") Long spaceId, @Param("memberId") Long memberId,
+                                           @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @Modifying // 한 건씩 조회해서 지우지 않고 delete 쿼리 한 번으로 지운다
     @Query("delete from TaskHistory h where h.task.id = :taskId")

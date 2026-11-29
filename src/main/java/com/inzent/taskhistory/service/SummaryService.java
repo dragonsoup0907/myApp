@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 
-// 요약 탭: 요약 화면 데이터와 주간보고
+// 요약 탭: 요약 화면 데이터, 주간보고, 차주 계획 (보고서 글자는 화면에서 만든다)
 @Service
 @RequiredArgsConstructor
 public class SummaryService {
@@ -114,22 +114,22 @@ public class SummaryService {
         return result;
     }
 
-    // 주간보고: 그 주에 완료한 업무와 완료한 하위 작업을 모은다 (글자는 화면에서 만든다)
-    /**
-     * 내 주간보고 데이터. weekStart는 월요일(없으면 이번 주)
-     * 1) 내가 담당자인 업무 중 그 주에 마지막으로 완료된 업무 + 그 업무의 완료한 하위 작업
-     * 2) 아직 완료 안 된 내 업무에서 그 주에 완료한 하위 작업 (담당자 상관없이) + 그 업무 제목
-     * 3) 남의 업무 안에서 그 주에 완료한 내 하위 작업 + 그 업무 제목
-     */
+    // 내 주간보고 데이터 (주간보고 창). weekStart는 보고할 주의 월요일, 없으면 이번 주
     @Transactional(readOnly = true)
     public WeeklyReportResponse report(Long spaceId, Member loginMember, LocalDate weekStart) {
         spaceAccess.requireMember(spaceId, loginMember);
         return buildReport(spaceId, loginMember.getId(), weekStart);
     }
 
-    // 주간보고 계산 (멤버 확인은 부르는 쪽에서 이미 했다)
+    /**
+     * 주간보고 만들기 (요약 카드와 주간보고 창이 같이 쓴다. 멤버 확인은 부르는 쪽에서 한다)
+     * 보고서에 넣는 것
+     * 1) 그 주에 완료한 내 업무 + 그 업무의 완료한 하위 작업
+     * 2) 아직 완료 안 된 내 업무 + 그 주에 완료된 하위 작업 (누가 했든)
+     * 3) 남의 업무 + 그 안에서 그 주에 내가 완료한 하위 작업
+     */
     private WeeklyReportResponse buildReport(Long spaceId, Long memberId, LocalDate weekStart) {
-        // 주 범위: 월요일 00:00 ~ 다음 월요일 00:00. 월요일이 아니거나 미래 주면 안 된다
+        // 보고할 주: 월요일 0시 ~ 다음 월요일 0시 전. 월요일이 아니거나 아직 오지 않은 주는 안 된다
         LocalDate thisMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         if (weekStart == null) {
             weekStart = thisMonday;
@@ -139,73 +139,48 @@ public class SummaryService {
         }
         LocalDateTime from = weekStart.atStartOfDay();
         LocalDateTime to = weekStart.plusDays(7).atStartOfDay();
-        List<Line> lines = new ArrayList<>();
 
-        // 1. 그 주에 완료된 내 담당 업무 (지금도 완료 상태인 것만)
-        Map<Long, LocalDateTime> completedAt = new HashMap<>();
-        for (TaskTime row : taskHistoryRepository.findLastCompletedBetween(spaceId, from, to)) {
-            completedAt.put(row.taskId(), row.time());
+        // 보고서 줄: 업무 번호 → 업무 제목, 그 아래 적을 하위 작업 제목들. 넣은 순서대로 보고서에 나온다
+        Map<Long, String> taskTitles = new LinkedHashMap<>();
+        Map<Long, List<String>> subtaskTitles = new HashMap<>();
+
+        // 1. 그 주에 완료한 내 업무 (완료한 순서대로)
+        for (TaskTitle row : taskHistoryRepository.findMyCompletedBetween(spaceId, memberId, from, to)) {
+            taskTitles.put(row.taskId(), row.title());
+            subtaskTitles.put(row.taskId(), new ArrayList<>());
         }
-        Map<Long, Task> doneTasks = new HashMap<>();
-        if (!completedAt.isEmpty()) {
-            for (Task task : taskRepository.findWithAssigneeByIdIn(completedAt.keySet())) {
-                if (task.getStatus() == TaskStatus.DONE
-                        && task.getAssignee().getId().equals(memberId)) {
-                    doneTasks.put(task.getId(), task);
-                }
+        Set<Long> completedTaskIds = new HashSet<>(taskTitles.keySet());
+
+        //    그 업무들의 완료한 하위 작업 (누가 했든)
+        if (!completedTaskIds.isEmpty()) {
+            for (Subtask subtask : subtaskRepository.findDoneByTaskIds(completedTaskIds)) {
+                subtaskTitles.get(subtask.getTask().getId()).add(subtask.getTitle());
             }
         }
 
-        // 그 업무들의 완료한 하위 작업 제목 (담당자 상관없이)
-        Map<Long, List<String>> doneSubtaskTitles = new HashMap<>();
-        if (!doneTasks.isEmpty()) {
-            for (Subtask subtask : subtaskRepository.findDoneByTaskIds(doneTasks.keySet())) {
-                doneSubtaskTitles.computeIfAbsent(subtask.getTask().getId(), id -> new ArrayList<>())
-                        .add(subtask.getTitle());
-            }
-        }
-        for (Task task : doneTasks.values()) {
-            lines.add(new Line(completedAt.get(task.getId()), new WeeklyReportResponse.Item(task.getTitle(),
-                    doneSubtaskTitles.getOrDefault(task.getId(), new ArrayList<>()))));
-        }
-
-        // 2. 1번에 없는 업무에서 그 주에 완료한 하위 작업: 업무별로 묶는다
-        //    (아직 완료 안 된 내 업무는 하위 작업 담당자 상관없이, 남의 업무는 내가 맡은 하위 작업만)
-        Map<Long, List<Subtask>> groups = new LinkedHashMap<>();
+        // 2, 3. 그 주에 완료된 하위 작업 (완료한 순서대로): 내 업무 안의 것은 누가 했든, 남의 업무 안의 것은 내가 한 것만
         for (Subtask subtask : subtaskRepository.findDoneBetween(spaceId, memberId, from, to)) {
-            // 그 주에 완료된 내 업무는 1번에서 하위 작업까지 다뤘다
-            if (doneTasks.containsKey(subtask.getTask().getId())) {
+            Task task = subtask.getTask();
+            // 1번 업무의 하위 작업은 위에서 이미 넣었다
+            if (completedTaskIds.contains(task.getId())) {
                 continue;
             }
-            groups.computeIfAbsent(subtask.getTask().getId(), id -> new ArrayList<>()).add(subtask);
-        }
-        for (List<Subtask> group : groups.values()) {
-            Task task = group.get(0).getTask();
-            LocalDateTime last = null;
-            List<String> titles = new ArrayList<>();
-            for (Subtask subtask : group) {
-                titles.add(subtask.getTitle());
-                if (last == null || subtask.getDoneAt().isAfter(last)) {
-                    last = subtask.getDoneAt();
-                }
+            // 업무 줄이 아직 없으면 만든다
+            if (!taskTitles.containsKey(task.getId())) {
+                taskTitles.put(task.getId(), task.getTitle());
+                subtaskTitles.put(task.getId(), new ArrayList<>());
             }
-            lines.add(new Line(last, new WeeklyReportResponse.Item(task.getTitle(), titles)));
+            subtaskTitles.get(task.getId()).add(subtask.getTitle());
         }
 
-        // 완료 시각 오래된 순 (먼저 끝낸 일이 위)
-        lines.sort(Comparator.comparing(Line::completedAt));
         List<WeeklyReportResponse.Item> items = new ArrayList<>();
-        for (Line line : lines) {
-            items.add(line.item());
+        for (Long taskId : taskTitles.keySet()) {
+            items.add(new WeeklyReportResponse.Item(taskTitles.get(taskId), subtaskTitles.get(taskId)));
         }
         return new WeeklyReportResponse(weekStart, weekStart.plusDays(6), items);
     }
 
-    // 정렬용: 보고서 한 줄과 그 줄의 완료 시각 (시각은 응답에 보내지 않는다)
-    private record Line(LocalDateTime completedAt, WeeklyReportResponse.Item item) {
-    }
-
-    // 차주 계획: 다음 주가 마감인 내 미완료 업무와 남은 하위 작업을 모은다 (글자는 화면에서 만든다)
+    // 내 차주 계획 데이터 (차주 계획 창)
     @Transactional(readOnly = true)
     public NextWeekPlanResponse nextWeekPlan(Long spaceId, Member loginMember) {
         spaceAccess.requireMember(spaceId, loginMember);
@@ -213,42 +188,45 @@ public class SummaryService {
     }
 
     /**
-     * 차주 계획 계산 (멤버 확인은 부르는 쪽에서 이미 했다). 다음 주 = 다음 월요일 ~ 그 주 일요일
-     * 1) 다음 주가 마감인 내 담당 미완료 업무 + 그 업무의 미완료 하위 작업 (담당자 상관없이)
-     * 2) 다음 주가 마감인 남의 미완료 업무 안에서 내가 맡은 미완료 하위 작업 + 그 업무 제목
+     * 차주 계획 만들기 (요약 카드와 차주 계획 창이 같이 쓴다. 멤버 확인은 부르는 쪽에서 한다)
+     * 다음 주(다음 월요일 ~ 그 주 일요일)가 마감인, 아직 완료 안 된 업무를 모은다
+     * 1) 내 업무 + 그 업무의 남은 하위 작업 (누가 맡았든)
+     * 2) 남의 업무 + 그 안에서 내가 맡은 남은 하위 작업
      */
     private NextWeekPlanResponse buildNextWeekPlan(Long spaceId, Long memberId) {
         LocalDate weekStart = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
         LocalDate weekEnd = weekStart.plusDays(6);
-        List<Task> tasks = new ArrayList<>();
+
+        // 계획 줄: 업무 번호 → 업무 제목, 그 아래 적을 하위 작업 제목들. 넣은 순서대로 계획에 나온다
+        Map<Long, String> taskTitles = new LinkedHashMap<>();
         Map<Long, List<String>> subtaskTitles = new HashMap<>();
 
-        // 1. 내 담당 업무와 그 업무의 미완료 하위 작업
+        // 1. 내 업무 (마감일 빠른 순)
         for (Task task : taskRepository.findOpenDueBetween(spaceId, memberId, weekStart, weekEnd)) {
-            tasks.add(task);
+            taskTitles.put(task.getId(), task.getTitle());
             subtaskTitles.put(task.getId(), new ArrayList<>());
         }
-        if (!tasks.isEmpty()) {
-            for (Subtask subtask : subtaskRepository.findOpenByTaskIds(subtaskTitles.keySet())) {
+        //    그 업무들의 남은 하위 작업
+        if (!taskTitles.isEmpty()) {
+            for (Subtask subtask : subtaskRepository.findOpenByTaskIds(taskTitles.keySet())) {
                 subtaskTitles.get(subtask.getTask().getId()).add(subtask.getTitle());
             }
         }
 
-        // 2. 남의 업무 안에서 내가 맡은 미완료 하위 작업: 업무별로 묶는다
+        // 2. 남의 업무 안에서 내가 맡은 남은 하위 작업 (마감일 빠른 순)
         for (Subtask subtask : subtaskRepository.findOpenInOthersTasks(spaceId, memberId, weekStart, weekEnd)) {
             Task task = subtask.getTask();
-            if (!subtaskTitles.containsKey(task.getId())) {
-                tasks.add(task);
+            // 업무 줄이 아직 없으면 만든다
+            if (!taskTitles.containsKey(task.getId())) {
+                taskTitles.put(task.getId(), task.getTitle());
                 subtaskTitles.put(task.getId(), new ArrayList<>());
             }
             subtaskTitles.get(task.getId()).add(subtask.getTitle());
         }
 
-        // 마감일 빠른 순 (급한 일이 위)
-        tasks.sort(Comparator.comparing(Task::getDueDate).thenComparing(Task::getId));
         List<NextWeekPlanResponse.Item> items = new ArrayList<>();
-        for (Task task : tasks) {
-            items.add(new NextWeekPlanResponse.Item(task.getTitle(), subtaskTitles.get(task.getId())));
+        for (Long taskId : taskTitles.keySet()) {
+            items.add(new NextWeekPlanResponse.Item(taskTitles.get(taskId), subtaskTitles.get(taskId)));
         }
         return new NextWeekPlanResponse(weekStart, weekEnd, items);
     }

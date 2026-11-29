@@ -55,7 +55,7 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
               and t.assignee.id <> :assigneeId
               and t.status <> com.inzent.taskhistory.domain.TaskStatus.DONE
               and t.dueDate between :from and :to
-            order by s.id
+            order by t.dueDate, t.id, s.id
             """)
     List<Subtask> findOpenInOthersTasks(@Param("spaceId") Long spaceId, @Param("assigneeId") Long assigneeId,
                                         @Param("from") LocalDate from, @Param("to") LocalDate to);
@@ -66,7 +66,7 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
             where t.space.id = :spaceId and s.done = true
               and s.doneAt >= :from and s.doneAt < :to
               and (a.id = :memberId or ta.id = :memberId)
-            order by s.id
+            order by s.doneAt, s.id
             """)
     List<Subtask> findDoneBetween(@Param("spaceId") Long spaceId, @Param("memberId") Long memberId,
                                   @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
