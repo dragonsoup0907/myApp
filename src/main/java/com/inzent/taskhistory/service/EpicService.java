@@ -86,9 +86,9 @@ public class EpicService {
         epicRepository.delete(epic);
     }
 
-    // 에픽 조회 (스페이스 포함)
+    // 에픽 조회. 없으면 EPIC_NOT_FOUND (스페이스는 id만 쓰므로 함께 가져오지 않는다)
     private Epic findEpic(Long epicId) {
-        Epic epic = epicRepository.findWithSpaceById(epicId).orElse(null);
+        Epic epic = epicRepository.findById(epicId).orElse(null);
         if (epic == null) {
             throw new BusinessException(ErrorCode.EPIC_NOT_FOUND);
         }
