@@ -92,12 +92,12 @@ const Space = {
         return url + '?' + params;
     },
 
+    // 뒤로 가기 때는 주소를 다시 읽으므로(readUrl) 따로 넘길 상태 값은 없다
     updateUrl(push) {
-        const state = { tab: this.tab };
         if (push) {
-            history.pushState(state, '', this.url());
+            history.pushState(null, '', this.url());
         } else {
-            history.replaceState(state, '', this.url());
+            history.replaceState(null, '', this.url());
         }
     },
 

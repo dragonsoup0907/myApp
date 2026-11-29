@@ -507,7 +507,7 @@ webapp
 | 메서드 · 주소 | 본문 | 응답 |
 |---|---|---|
 | `GET /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `{ id, title, content, done, assignee, createdAt, doneAt, task: { id, title, status, progress, space, epic, assignee, version } }` (하위 작업 상세) |
-| `POST /api/tasks/{taskId}/subtasks` | `{ title, assigneeId?, content? }` (담당자가 없으면 하위 작업을 추가하는 사람) | 201 `TaskDetailResponse` |
+| `POST /api/tasks/{taskId}/subtasks` | `{ title, assigneeId? }` (담당자가 없으면 하위 작업을 추가하는 사람. 내용은 상세의 [수정]에서) | 201 `TaskDetailResponse` |
 | `PATCH /api/tasks/{taskId}/subtasks/{subtaskId}` | `{ title?, done?, assigneeId?, content? }` (내용을 빈 글자로 보내면 지움) | 200 `TaskDetailResponse` |
 | `DELETE /api/tasks/{taskId}/subtasks/{subtaskId}` | 없음 | 200 `TaskDetailResponse` |
 

@@ -50,7 +50,7 @@ public class SubtaskService {
             assignee = spaceAccess.requireCurrentMember(spaceId, request.assigneeId());
         }
 
-        subtaskRepository.save(new Subtask(task, assignee, request.title(), request.content()));
+        subtaskRepository.save(new Subtask(task, assignee, request.title()));
         taskHistoryRepository.save(TaskHistory.updated(task, actor, HistoryField.SUBTASK_ADD,
                 null, request.title(), null));
         return recalculate(task, actor, SubtaskChange.ADDED);

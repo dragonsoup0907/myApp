@@ -16,7 +16,7 @@
     <a id="backLink" href="#">업무 목록</a>
 </p>
 
-<h3>하위 작업 <span id="subtaskSummary" class="muted"></span></h3>
+<h3>하위 작업</h3>
 <table>
     <thead><tr><th>완료</th><th>제목</th><th>담당자</th><th></th></tr></thead>
     <tbody id="subtasks"></tbody>

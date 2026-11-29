@@ -46,11 +46,11 @@ public class Subtask {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public Subtask(Task task, Member assignee, String title, String content) {
+    // 추가할 때는 제목과 담당자만. 내용은 나중에 changeContent로 넣는다
+    public Subtask(Task task, Member assignee, String title) {
         this.task = task;
         this.assignee = assignee;
         this.title = title;
-        this.content = blankToNull(content);
     }
 
     public void rename(String title) {

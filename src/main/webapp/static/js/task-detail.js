@@ -34,10 +34,7 @@ function render(detail) {
         <tr><th>최근 수정일</th><td>${fmt(task.updatedAt)}</td></tr>
         <tr><th>업무 내용</th><td><pre style="white-space:pre-wrap;margin:0">${esc(task.content)}</pre></td></tr>`;
 
-    // 하위 작업
-    const done = task.subtasks.filter(s => s.done).length;
-    document.getElementById('subtaskSummary').textContent =
-        task.subtasks.length === 0 ? '' : `${done}/${task.subtasks.length} (${Math.round(done / task.subtasks.length * 100)}%)`;
+    // 하위 작업 (완료 비율은 위 정보 표의 진행도에 나온다)
     const rows = document.getElementById('subtasks');
     rows.innerHTML = task.subtasks.length === 0
         ? '<tr><td colspan="4">하위 작업이 없습니다.</td></tr>'

@@ -61,7 +61,7 @@ public class TaskService {
                 if (item.assigneeId() != null) {
                     subtaskAssignee = spaceAccess.requireCurrentMember(spaceId, item.assigneeId());
                 }
-                subtaskRepository.save(new Subtask(task, subtaskAssignee, item.title(), null));
+                subtaskRepository.save(new Subtask(task, subtaskAssignee, item.title()));
                 taskHistoryRepository.save(TaskHistory.updated(task, writer, HistoryField.SUBTASK_ADD,
                         null, item.title(), null));
                 subtaskCount++;
