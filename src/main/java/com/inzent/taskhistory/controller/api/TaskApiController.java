@@ -55,15 +55,14 @@ public class TaskApiController {
     }
 
     // 업무 상세 조회 (멤버)
-    // {taskId:\d+}: 숫자만 받는다. /tasks/mine 이 이 주소로 잘못 들어오지 않게
-    @GetMapping("/tasks/{taskId:\\d+}")
+    @GetMapping("/tasks/{taskId}")
     public TaskDetailResponse detail(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId) {
         return taskService.getDetail(taskId, loginMember);
     }
 
     // 업무 수정 (멤버)
-    @PatchMapping("/tasks/{taskId:\\d+}")
+    @PatchMapping("/tasks/{taskId}")
     public TaskDetailResponse update(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                                      @PathVariable Long taskId,
                                      @Valid @RequestBody TaskUpdateRequest request) {
@@ -71,7 +70,7 @@ public class TaskApiController {
     }
 
     // 업무 삭제 (멤버, 영구 삭제)
-    @DeleteMapping("/tasks/{taskId:\\d+}")
+    @DeleteMapping("/tasks/{taskId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                        @PathVariable Long taskId) {

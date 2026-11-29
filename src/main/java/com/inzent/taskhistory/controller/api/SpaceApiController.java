@@ -87,7 +87,7 @@ public class SpaceApiController {
     }
 
     // 내보내기 (주인)
-    @DeleteMapping("/{spaceId}/members/{memberId:\\d+}")
+    @DeleteMapping("/{spaceId}/members/{memberId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void kick(@RequestAttribute(LoginCheckInterceptor.LOGIN_MEMBER) Member loginMember,
                      @PathVariable Long spaceId,
