@@ -18,6 +18,12 @@ A. `AbstractAnnotationConfigDispatcherServletInitializer`를 상속하면 Tomcat
 **Q. 패키지를 domain / repository / service / dto / controller(api, page)로 나눈 이유는?**
 A. 역할별로 나눴다. 업무 규칙은 domain, DB 조회는 repository, 트랜잭션과 흐름은 service, 요청·응답 모양은 dto, 주소 연결은 controller. 화면 주소(page)와 JSON API(api)는 응답 방식이 달라서 따로 둔다.
 
+**Q. 컨트롤러를 나눈 기준은?**
+A. URL 앞부분이 아니라 다루는 대상(로그인, 회원, 스페이스, 에픽, 업무, 하위 작업, 보드, 요약)별로 나눴다. `/spaces/{id}/tasks`는 "스페이스 안의 업무"라 업무 컨트롤러에 있다. `/api/spaces`로 시작하는 걸 하나로 묶으면 한 클래스에 API가 20개 넘게 모이고, 업무 API가 두 곳으로 흩어진다.
+
+**Q. 요약과 주간보고를 한 서비스(`SummaryService`)에 둔 이유는?**
+A. 둘 다 요약 탭의 조회라서 한 서비스에 모았다. 요약 화면도 주간보고 카드를 보여 주므로, 계산은 `buildReport` 하나로 두고 멤버 확인은 한 번만 하게 했다.
+
 **Q. 화면을 JSP + 순수 JS로 만든 이유는?**
 A. 처음 앱의 방식(JSP는 틀만, 데이터는 fetch로 API 호출)을 그대로 따랐다. 라이브러리를 추가하지 않는 것도 원칙으로 정했다.
 
@@ -159,7 +165,7 @@ A. 스페이스 주인이 초대·내보내기·삭제를 하니 별도 관리�
 A. 주인이 직접 초대한, 서로 믿고 쓰는 사람들로 봤다. 수정은 히스토리에 남고, 삭제는 경고창으로 실수를 막는다.
 
 **Q. 권한 검사를 `SpaceAccess`에 모은 이유는?**
-A. 멤버·주인 확인을 서비스마다 따로 쓰면 빠뜨리기 쉽다. 서비스에서만 쓰고, RootConfig가 service 패키지를 읽어서 service 패키지에 `@Component`로 둔다.
+A. 멤버·주인 확인을 서비스마다 따로 쓰면 빠뜨리기 쉽다. `SpaceService`에 넣지 않은 이유는, 업무·에픽·하위 작업·보드·요약 서비스가 모두 쓰는 공통 확인이라서다. 넣으면 모든 서비스가 스페이스 삭제·초대 기능까지 가진 큰 클래스에 기대게 된다. 서비스에서만 쓰고, RootConfig가 service 패키지를 읽어서 service 패키지에 `@Component`로 둔다.
 
 **Q. 나간 사람을 "(나감)"으로 보여 주는 방법은?**
 A. 지금 스페이스 멤버 id 목록을 한 번 받아(`SpaceAccess.memberIds`) 작성자·담당자가 그 안에 없으면 나감으로 표시한다. (`PersonResponse`)

@@ -787,7 +787,7 @@ webapp
 | service | `SpaceService` | 만들기·초대·내보내기·나가기·주인 넘기기·영구 삭제(하위 작업 → 히스토리 → 업무 → 에픽 → 멤버 → 스페이스 순) |
 | service | `EpicService` | 등록·검색·수정·삭제(업무 있으면 막음) |
 | service | `SpaceAccess` (`@Component`) | **권한 검사 한 곳**: `requireMember(spaceId, member)`, `requireOwner(spaceId, member)` |
-| service | `SubtaskService`, `BoardService`, `SummaryService`, `WeeklyReportService` | 주간보고: 주 범위 계산, 완료 업무·하위 작업 조회 |
+| service | `SubtaskService`, `BoardService`, `SummaryService` | `SummaryService`: 요약 화면 데이터, 최근 활동, 주간보고(주 범위 계산, 완료 업무·하위 작업 조회) |
 | controller.api | `SpaceApiController`, `EpicApiController`, `SubtaskApiController`, `BoardApiController`, `SummaryApiController` | |
 | controller.page | `SpacePageController` | `/spaces`, `/spaces/{id}/{tab}`(모두 `spaces/space.jsp`, 처음 열 탭을 모델로 넘김), `/my-tasks` 화면 |
 | dto | `SpaceCreateRequest`, `SpaceUpdateRequest`, `InviteRequest`, `OwnerChangeRequest`, `EpicCreateRequest`, `EpicUpdateRequest`, `SubtaskCreateRequest`, `SubtaskUpdateRequest`, `BoardSearchCondition`, `EpicResponse`, `SpaceResponse`, `SpaceMemberResponse`, `BoardResponse`, `SummaryResponse`, `WeeklyReportResponse`, `MyTaskResponse` | record |
